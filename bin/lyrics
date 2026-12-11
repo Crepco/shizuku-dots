@@ -9,7 +9,7 @@ so it recolours with the wallpaper while it runs.
 
   lyrics            follow the active player
   lyrics -p NAME    follow one player (see `playerctl -l`)
-  keys: q quit · ←/→ nudge timing by 0.25 s · 0 reset timing
+  keys: q quit · +/- bigger / smaller word · ←/→ nudge timing by 0.25 s · 0 reset timing
 
 Lyrics come from a .lrc file next to local music, else lrclib.net (the song's
 artist, title, album and length are sent there), cached in
@@ -37,6 +37,8 @@ from pathlib import Path
 CACHE = Path.home() / ".cache" / "shizuku" / "lyrics"
 API = "https://lrclib.net/api"
 UA = "shizuku-lyrics/1.0"
+SIZE_FILE = Path.home() / ".cache" / "shizuku" / "lyrics-size"   # remembered word size
+MAX_SCALE = 12
 TAG = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
 
 # ── colours (kitty palette slots, rewritten by the wallpaper script) ──
@@ -220,7 +222,7 @@ def letters(word):
     return out or None
 
 
-def big(word, cols, rows):
+def big(word, cols, rows, scale=3):
     """The word in big pixel letters, as large as fits in cols × rows, or None."""
     keys = letters(word)
     if not keys:
@@ -231,8 +233,8 @@ def big(word, cols, rows):
             grid[r] += ("0" if i else "") + GLYPHS[k][r]
     w = len(grid[0])
     s = 1
-    for cand in range(3, 0, -1):           # biggest scale that fits, up to 3 (big, not wall-sized)
-        if w * cand <= cols * 0.8 and (7 * cand + 1) // 2 <= rows * 0.6:
+    for cand in range(scale, 0, -1):       # the chosen size, or the biggest under it that fits
+        if w * cand <= cols - 4 and (7 * cand + 1) // 2 <= rows:
             s = cand
             break
     else:
@@ -281,7 +283,7 @@ def cut(s, n):
 
 # ─────────────────────────────── screen ───────────────────────────────
 
-def compose(cols, rows, st, lines, idx, widx, status, offset):
+def compose(cols, rows, st, lines, idx, widx, status, offset, scale=3, note=""):
     screen = [""] * rows
     if not st:
         msg = "nothing playing"
@@ -290,7 +292,7 @@ def compose(cols, rows, st, lines, idx, widx, status, offset):
 
     # bottom: the song, time and timing nudge
     info = f"{st['title']}" + (f" · {st['artist']}" if st["artist"] else "")
-    right = fmt_time(st["pos_now"]) + " / " + fmt_time(st["len"]) + (f"  {offset:+.2f}s" if offset else "") \
+    right = (note + "   " if note else "") + fmt_time(st["pos_now"]) + " / " + fmt_time(st["len"]) + (f"  {offset:+.2f}s" if offset else "") \
         + ("  paused" if not st["playing"] else "")
     info = cut(info, max(0, cols - len(right) - 6))
     screen[rows - 1] = f" {DIM}♪ {info}{' ' * max(1, cols - len(info) - len(right) - 5)}{right}{RST}"
@@ -303,7 +305,7 @@ def compose(cols, rows, st, lines, idx, widx, status, offset):
 
     # the big word with the line just under it, centred together
     room = rows - 3
-    art = big(word, cols, room - 3) or [cut(word, cols - 4)]   # can't draw it big: plain bold text
+    art = big(word, cols, room - 3, scale) or [cut(word, cols - 4)]   # can't draw it big: plain bold text
     top = max(0, (room - len(art) - 3) // 2)
     left = max(0, (cols - max(len(r) for r in art)) // 2)
     for r, row in enumerate(art):
@@ -338,6 +340,11 @@ def main():
 
     player = Player(name)
     song, lines, status, offset = None, [], "", 0.0
+    try:
+        scale = max(1, min(MAX_SCALE, int(SIZE_FILE.read_text())))
+    except (OSError, ValueError):
+        scale = 3
+    note_until = 0.0
     lock = threading.Lock()
 
     def fetch(key, st):
@@ -388,7 +395,8 @@ def main():
                             widx = k
 
             cols, rows = shutil.get_terminal_size()
-            pic = compose(cols, rows, st, L, idx, widx, msg, offset)
+            note = f"size {scale}" if time.monotonic() < note_until else ""
+            pic = compose(cols, rows, st, L, idx, widx, msg, offset, scale, note)
             if pic != last or size != (cols, rows):
                 out = ["\x1b[?2026h"]                    # draw the frame in one go
                 if size != (cols, rows):
@@ -409,6 +417,14 @@ def main():
                     offset -= 0.25
                 elif k == b"0":
                     offset = 0.0
+                elif k in (b"+", b"=") or k in (b"-", b"_"):
+                    scale = max(1, min(MAX_SCALE, scale + (1 if k in (b"+", b"=") else -1)))
+                    note_until = time.monotonic() + 1.5
+                    try:
+                        SIZE_FILE.parent.mkdir(parents=True, exist_ok=True)
+                        SIZE_FILE.write_text(str(scale))
+                    except OSError:
+                        pass
     except KeyboardInterrupt:
         pass
     finally:
