@@ -31,6 +31,7 @@ link yazi       yazi
 link nvim       nvim
 
 install -Dm644 "$dir/applications/shizuku-settings.desktop" "$HOME/.local/share/applications/shizuku-settings.desktop"
+mkdir -p "$HOME/.local/bin" && ln -sfn "$dir/bin/lyrics" "$HOME/.local/bin/lyrics"   # `lyrics`: synced lyrics in the terminal (needs playerctl)
 
 mkdir -p "$HOME/Pictures/Screenshots"   # screenshot binds save here
 

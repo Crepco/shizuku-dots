@@ -1,0 +1,367 @@
+#!/usr/bin/env python3
+"""lyrics: synced lyrics for whatever is playing, in the terminal.
+
+The line being sung fills in the accent colour from left to right, the ones
+before it fade out above and the next ones wait below. Follows the player
+(Spotify, a browser, mpv...) through playerctl, so it keeps up with skips,
+seeks and pauses. Colours come from kitty's palette (color16 = the wallpaper
+accent), so it recolours with the wallpaper while it runs.
+
+  lyrics            follow the active player
+  lyrics -p NAME    follow one player (see `playerctl -l`)
+  keys: q quit · ←/→ nudge timing by 0.25 s · 0 reset timing
+
+Lyrics come from a .lrc file next to local music, else lrclib.net (the song's
+artist, title, album and length are sent there), cached in
+~/.cache/shizuku/lyrics. Needs playerctl.
+"""
+import hashlib
+import json
+import os
+import re
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import termios
+import threading
+import time
+import tty
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+CACHE = Path.home() / ".cache" / "shizuku" / "lyrics"
+API = "https://lrclib.net/api"
+UA = "shizuku-lyrics/1.0"
+TAG = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
+
+# ── colours (kitty palette slots, rewritten by the wallpaper script) ──
+ACC = "\x1b[1;38;5;16m"      # accent, bold
+SUNG = "\x1b[1;38;5;16m"
+TODO = "\x1b[1;37m"          # current line, not sung yet
+NEXT = "\x1b[37m"
+PAST = "\x1b[90m"
+DIM = "\x1b[90m"
+RST = "\x1b[0m"
+
+
+# ─────────────────────────────── fetching ───────────────────────────────
+
+def parse_lrc(text):
+    out = []
+    for raw in text.splitlines():
+        tags = TAG.findall(raw)
+        if not tags:
+            continue
+        line = re.sub(r"<\d+:\d+(?:\.\d+)?>", "", TAG.sub("", raw)).strip()
+        out += [(int(m) * 60 + float(s), line) for m, s in tags]
+    return sorted(out, key=lambda x: x[0])
+
+
+def clean_title(t):
+    t = re.sub(r"\s*[\(\[][^\)\]]*(official|video|audio|lyrics?|visuali[sz]er|remaster|live|hd|4k)[^\)\]]*[\)\]]", "", t, flags=re.I)
+    t = re.sub(r"\s+-\s+.*(remaster|version|edit|mix|live|mono|stereo).*$", "", t, flags=re.I)
+    t = re.sub(r"\s*[\(\[]\s*(feat|ft|with)\.?\s[^\)\]]*[\)\]]", "", t, flags=re.I)
+    return t.strip() or t
+
+
+def clean_artist(a):
+    a = re.sub(r"\s*(VEVO|- Topic|Official)$", "", a, flags=re.I).strip()
+    return re.split(r"\s*(?:,|&| feat\.? | ft\.? | x )\s*", a, maxsplit=1, flags=re.I)[0]
+
+
+def api(path, params):
+    req = urllib.request.Request(f"{API}/{path}?{urllib.parse.urlencode(params)}", headers={"User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def from_lrclib(artist, title, album, secs):
+    a, t = clean_artist(artist), clean_title(title)
+    params = {"artist_name": a, "track_name": t}
+    if album:
+        params["album_name"] = album
+    if secs > 0:
+        params["duration"] = int(round(secs))
+    hit = api("get", params)
+    if hit and hit.get("syncedLyrics"):
+        return hit["syncedLyrics"]
+    found = [f for f in (api("search", {"track_name": t, "artist_name": a}) or []) if f.get("syncedLyrics")]
+    if secs > 0:
+        found = [f for f in found if abs((f.get("duration") or 0) - secs) < 8]
+    found.sort(key=lambda f: abs((f.get("duration") or 0) - secs))
+    return found[0]["syncedLyrics"] if found else None
+
+
+def local_lrc(url):
+    if not url.startswith("file://"):
+        return None
+    stem = os.path.splitext(urllib.parse.unquote(urllib.parse.urlparse(url).path))[0]
+    for ext in (".lrc", ".LRC"):
+        if os.path.isfile(stem + ext):
+            return Path(stem + ext).read_text(encoding="utf-8-sig", errors="replace")
+    return None
+
+
+def find_lyrics(artist, title, album, secs, url):
+    """[(seconds, text)], or [] when there are none. Raises on network trouble."""
+    text = local_lrc(url)
+    if text:
+        return parse_lrc(text)
+    key = hashlib.sha1(f"{artist}\n{title}\n{round(secs)}".encode()).hexdigest()
+    cached = CACHE / f"{key}.json"
+    if cached.exists():
+        lines = json.loads(cached.read_text()).get("lines", [])
+        if lines or time.time() - cached.stat().st_mtime < 86400:   # misses retried after a day
+            return [tuple(x) for x in lines]
+    text = from_lrclib(artist, title, album, secs)
+    lines = parse_lrc(text) if text else []
+    CACHE.mkdir(parents=True, exist_ok=True)
+    cached.write_text(json.dumps({"lines": lines}))
+    return lines
+
+
+# ─────────────────────────────── player ───────────────────────────────
+
+FMT = "{{playerName}}\t{{status}}\t{{position}}\t{{mpris:length}}\t{{artist}}\t{{title}}\t{{album}}\t{{xesam:url}}"
+
+
+class Player:
+    """Polls playerctl and estimates the position between polls."""
+
+    def __init__(self, name):
+        self.args = ["playerctl"] + (["-p", name] if name else [])
+        self.state = None           # dict or None when nothing plays
+        self.at = time.monotonic()
+
+    def poll(self):
+        try:
+            out = subprocess.run(self.args + ["metadata", "--format", FMT], capture_output=True, text=True, timeout=2).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            out = ""
+        parts = out.rstrip("\n").split("\t")
+        if len(parts) < 8 or not parts[5]:
+            self.state = None
+            return
+        num = lambda s: float(s) / 1e6 if s.strip().isdigit() else 0.0
+        self.state = {"player": parts[0], "playing": parts[1] == "Playing", "pos": num(parts[2]), "len": num(parts[3]),
+                      "artist": parts[4], "title": parts[5], "album": parts[6], "url": parts[7]}
+        self.at = time.monotonic()
+
+    def position(self):
+        s = self.state
+        if not s:
+            return 0.0
+        return s["pos"] + (time.monotonic() - self.at if s["playing"] else 0.0)
+
+
+# ─────────────────────────────── drawing ───────────────────────────────
+
+def width(s):
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 0 if unicodedata.combining(c) else 1 for c in s)
+
+
+def wrap(text, w):
+    words, rows, cur = text.split(), [], ""
+    for word in words:
+        if cur and width(cur) + 1 + width(word) > w:
+            rows.append(cur)
+            cur = word
+        else:
+            cur = f"{cur} {word}" if cur else word
+    if cur:
+        rows.append(cur)
+    return rows or [""]
+
+
+def centre(s, cols):
+    return " " * max(0, (cols - width(s)) // 2)
+
+
+def swept(row, chars_sung):
+    """A row of the current line: the first `chars_sung` characters in the accent."""
+    n = max(0, min(len(row), chars_sung))
+    return f"{SUNG}{row[:n]}{TODO}{row[n:]}{RST}"
+
+
+def fmt_time(s):
+    s = max(0, int(s))
+    return f"{s // 60}:{s % 60:02d}"
+
+
+def frame(cols, rows, st, lines, idx, fill, status, offset):
+    out = []
+    w = max(20, min(cols - 8, 72))
+    if not st:
+        msg = "nothing playing"
+        out_rows = [""] * (rows // 2 - 1) + [centre(msg, cols) + DIM + msg + RST]
+        return out_rows
+
+    # header: song and artist
+    head = f"♪  {st['title']}" + (f"  ·  {st['artist']}" if st["artist"] else "")
+    if width(head) > cols - 4:
+        head = head[: cols - 5] + "…"
+    out.append("")
+    out.append(centre(head, cols) + DIM + head + RST)
+    out.append("")
+
+    body_h = rows - 6
+    body = []
+    if status:
+        body = [""] * (body_h // 2) + [centre(status, cols) + DIM + status + RST]
+    else:
+        # current line, wrapped and swept
+        cur = lines[idx][1] if idx >= 0 else ""
+        cur = cur or ("♪" if idx >= 0 else "")
+        cur_rows = wrap(cur, w)
+        total = sum(len(r) for r in cur_rows)
+        sung = int(round(fill * total))
+        cur_out = []
+        for r in cur_rows:
+            cur_out.append(centre(r, cols) + swept(r, sung))
+            sung -= len(r)
+
+        # lines before (fading) and after
+        above, below = [], []
+        j = idx - 1
+        while j >= 0 and len(above) < body_h:
+            for r in reversed(wrap(lines[j][1] or "♪", w)):
+                above.insert(0, centre(r, cols) + PAST + r + RST)
+            above.insert(0, "")
+            j -= 1
+        j = idx + 1
+        first = True
+        while j < len(lines) and len(below) < body_h:
+            below.append("")
+            colour = NEXT if first else DIM
+            for r in wrap(lines[j][1] or "♪", w):
+                below.append(centre(r, cols) + colour + r + RST)
+            first = False
+            j += 1
+        if idx < 0:   # before the first line: show what's coming
+            above = []
+            cur_out = [centre("·  ·  ·", cols) + DIM + "·  ·  ·" + RST]
+
+        # keep the current line a little above the middle
+        mid = max(1, body_h * 2 // 5)
+        above = above[-(mid - 1):] if mid > 1 else []
+        while above and above[0] == "":
+            above.pop(0)
+        body = [""] * (mid - 1 - len(above)) + above + [""] + cur_out + below
+    out += body[:body_h]
+    out += [""] * (rows - 3 - len(out))
+
+    # footer: progress, time, timing nudge
+    bar_w = max(10, min(cols - 24, 60))
+    prog = min(1.0, st["pos_now"] / st["len"]) if st["len"] else 0
+    filled = int(prog * bar_w)
+    bar = f"{ACC}{'━' * filled}{DIM}{'━' * (bar_w - filled)}{RST}"
+    t = f"{fmt_time(st['pos_now'])} / {fmt_time(st['len'])}"
+    plain = " " * bar_w + "  " + t
+    tail = f"  {DIM}{t}" + (f"  {offset:+.2f}s" if offset else "") + (" · paused" if not st["playing"] else "") + RST
+    out.append(centre(plain, cols) + bar + tail)
+    return out[:rows]
+
+
+# ─────────────────────────────── main ───────────────────────────────
+
+def main():
+    name = None
+    if len(sys.argv) > 2 and sys.argv[1] in ("-p", "--player"):
+        name = sys.argv[2]
+    elif len(sys.argv) > 1:
+        print(__doc__.strip())
+        return
+    if not shutil.which("playerctl"):
+        sys.exit("lyrics needs playerctl: sudo pacman -S playerctl")
+
+    player = Player(name)
+    song, lines, status, offset = None, [], "", 0.0
+    lock = threading.Lock()
+
+    def fetch(key, st):
+        nonlocal lines, status
+        try:
+            got = find_lyrics(st["artist"], st["title"], st["album"], st["len"], st["url"])
+            msg = "" if got else "no synced lyrics for this song"
+        except Exception:
+            got, msg = [], "couldn't reach lrclib.net"
+        with lock:
+            if song == key:
+                lines, status = got, msg
+
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    sys.stdout.write("\x1b[?1049h\x1b[?25l")      # alternate screen, hide cursor
+    resized = [True]
+    signal.signal(signal.SIGWINCH, lambda *_: resized.__setitem__(0, True))
+    last_poll, last = 0.0, None
+    try:
+        tty.setcbreak(fd)
+        while True:
+            now = time.monotonic()
+            if now - last_poll > 0.5:
+                player.poll()
+                last_poll = now
+                st = player.state
+                key = (st["artist"], st["title"], round(st["len"])) if st else None
+                if key != song:
+                    with lock:
+                        song, lines, status, offset = key, [], "looking for lyrics…", 0.0
+                    if st:
+                        threading.Thread(target=fetch, args=(key, dict(st)), daemon=True).start()
+
+            st = dict(player.state) if player.state else None
+            with lock:
+                L, msg = lines, status
+            idx, fill = -1, 0.0
+            if st:
+                pos = player.position() + offset
+                st["pos_now"] = player.position()
+                for i, (t, _) in enumerate(L):
+                    if t <= pos + 0.1:
+                        idx = i
+                    else:
+                        break
+                if idx >= 0:
+                    start = L[idx][0]
+                    end = L[idx + 1][0] if idx + 1 < len(L) else start + 4
+                    fill = max(0.0, min(1.0, (pos - start) / max(0.4, (end - start) * 0.85)))
+
+            cols, rows = shutil.get_terminal_size()
+            pic = frame(cols, rows, st, L, idx, fill, msg, offset)
+            if pic != last or resized[0]:
+                buf = "\x1b[H" + "".join(f"{r}\x1b[K\r\n" for r in pic[:-1]) + pic[-1] + "\x1b[K\x1b[J"
+                sys.stdout.write(buf)
+                sys.stdout.flush()
+                last, resized[0] = pic, False
+
+            if select.select([sys.stdin], [], [], 0.04)[0]:
+                k = os.read(fd, 8)
+                if k in (b"q", b"Q", b"\x1b"):
+                    break
+                if k == b"\x1b[C":
+                    offset += 0.25
+                elif k == b"\x1b[D":
+                    offset -= 0.25
+                elif k == b"0":
+                    offset = 0.0
+    except KeyboardInterrupt:
+        pass
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        sys.stdout.write("\x1b[?25h\x1b[?1049l")
+        sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()
