@@ -20,6 +20,7 @@ import "overview"
 import "polkit"
 import "modes"
 import "notes"
+import "lyrics"
 
 ShellRoot {
     Background {}
@@ -30,6 +31,7 @@ ShellRoot {
     Entrance {}
     Clipboard {}
     Notes {}
+    Lyrics {}
     Settings {}
     Bar {}
     PopupList {}

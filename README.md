@@ -14,7 +14,7 @@
 
 ## Features
 
-- **Colours from the wallpaper** (built in OKLCH), in dark and light mode, pushed live (switching light/dark ripples out from the cursor) to the shell, Hyprland borders, kitty, Neovim, GTK, the mouse cursor, Spotify (spicetify), starship, fastfetch, [sylla](https://github.com/caioax/sylla) and the login screen
+- **Colours from the wallpaper** (built in OKLCH), in dark and light mode, pushed live (switching light/dark ripples out from the cursor) to the shell, Hyprland borders, kitty, Neovim, GTK, the mouse cursor, Spotify (spicetify), starship, fastfetch and the login screen
 - **Login entrance**: the screen fades up from black, the bar islands drop in one by one and the clock spins onto the time
 - **Live wallpapers** (images, gifs, video) with a slanted carousel picker and wipe transition; paused under fullscreen apps and the lock screen
 - **Dynamic island bar**: hover the clock for now playing, a visualiser, skip and volume; click for the dashboard, media, performance and controls
@@ -33,6 +33,7 @@
 | `Super` + `Shift` + `W` | Wallpaper picker |
 | `Super` + `V` | Clipboard history |
 | `Super` + `N` | Quick notes on paper (saved to `~/Documents/Notes`) |
+| `Super` + `Y` | Synced lyrics for what's playing, on / off |
 | `Super` + `Tab` | Workspace overview |
 | `Super` + `L` | Lock |
 | `Super` + `T` / `B` / `E` | Terminal / browser / files |
@@ -79,3 +80,4 @@ If it ever fails to appear, press `Ctrl` + `Alt` + `F3`, log in, and run `sudo s
 - Spotify recolours live on every wallpaper change if it runs with a local debug port: copy [spotify/spotify-launcher.conf](spotify/spotify-launcher.conf) to `~/.config/`. Without it, the new colours show the next time Spotify starts. Spotify updates (spotify-launcher) wipe spicetify; the units in [systemd/](systemd/) re-apply it automatically: copy them to `~/.config/systemd/user/` and run `systemctl --user enable --now spicetify-reapply.path`. The port only listens on 127.0.0.1, but any program running as you can use it to control Spotify.
 - Clipboard history keeps the last 200 copies on disk. Use *Clear all* after copying anything secret.
 - Quick notes save by themselves as you type. Each one is a Markdown file in `~/Documents/Notes`: Ctrl+N new, Ctrl+↑/↓ switch, Esc close. Deleting a note moves it to the Trash.
+- Lyrics float at the bottom of the screen and fill in the accent as each line is sung. They come from a `.lrc` file next to local music, else [lrclib.net](https://lrclib.net) (the artist, title, album and length of the song are sent there), and are cached in `~/.cache/shizuku/lyrics`.
