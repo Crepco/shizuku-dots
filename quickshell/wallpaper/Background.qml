@@ -100,6 +100,13 @@ Variants {
             // login entrance: settle from a slight zoom while the black lifts
             scale: 1 + 0.06 * (1 - Theme.Shizuku.outCubic(Theme.Shizuku.stage(0, 0.75)))
         }
+        // focus mode: the wallpaper steps back
+        Rectangle {
+            anchors.fill: parent
+            color: "black"
+            opacity: Theme.Controls.focus ? 0.5 : 0
+            Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
+        }
 
         Connections {
             target: Theme.Shizuku

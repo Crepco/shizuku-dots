@@ -28,6 +28,7 @@ ShellRoot {
     PolkitDialog {}
     ModeTransition {}
     Entrance {}
+    Focus {}
     Clipboard {}
     Notes {}
     Settings {}

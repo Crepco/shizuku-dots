@@ -33,6 +33,9 @@ HYPR = CACHE / "hypr-colors.lua"
 SPICE = HOME / ".config" / "spicetify" / "Themes" / "text" / "color.ini"
 STARSHIP = HOME / ".config" / "starship.toml"
 PALETTES = Path(__file__).resolve().parent.parent / "palettes"   # fixed palettes (e.g. Rosé Pine)
+REPO = Path(__file__).resolve().parent.parent.parent                # the dotfiles repo (templates live there)
+BTOP_THEME = HOME / ".config" / "btop" / "themes" / "shizuku.theme"
+YAZI_THEME = HOME / ".config" / "yazi" / "theme.toml"
 GTK_TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "gtk.css"
 GTK_CSS = [HOME / ".config" / "gtk-3.0" / "gtk.css", HOME / ".config" / "gtk-4.0" / "gtk.css"]
 MODE_FILE = CACHE / "mode"
@@ -518,6 +521,56 @@ def apply_spicetify(c):
                          start_new_session=True)
 
 
+def _mix(a, b, t):
+    """Blend two #RRGGBB colours, t = 0 → a, 1 → b."""
+    x = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
+    y = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return hexc(*[(p + (q - p) * t) / 255 for p, q in zip(x, y)])
+
+
+def apply_btop(c):
+    """btop theme from the palette; a running btop reloads it (SIGUSR2)."""
+    m = lambda a, b: _mix(c[a], c[b], 0.5)
+    g = lambda name, a, b, mid=None: [f'theme[{name}_start]="{c[a]}"',
+                                      f'theme[{name}_mid]="{mid or m(a, b)}"', f'theme[{name}_end]="{c[b]}"']
+    lines = ["# Shizuku btop theme: written by quickshell/scripts/wallpaper.py from the wallpaper palette",
+             'theme[main_bg]=""',                      # transparent: kitty's background shows through
+             f'theme[main_fg]="{c["fg"]}"', f'theme[title]="{c["fg"]}"', f'theme[hi_fg]="{c["peach"]}"',
+             f'theme[selected_bg]="{c["peach"]}"', f'theme[selected_fg]="{c["bg"]}"',
+             f'theme[inactive_fg]="{c["borderMid"]}"', f'theme[graph_text]="{c["fgDim"]}"',
+             f'theme[meter_bg]="{c["surface"]}"', f'theme[proc_misc]="{c["mauve"]}"',
+             f'theme[cpu_box]="{c["peach"]}"', f'theme[mem_box]="{c["sage"]}"',
+             f'theme[net_box]="{c["slateBlue"]}"', f'theme[proc_box]="{c["mauve"]}"',
+             f'theme[div_line]="{c["border"]}"']
+    lines += g("temp", "sage", "peach", c["cream"]) + g("cpu", "sage", "peach", c["cream"])
+    lines += g("free", "sage", "fgDim") + g("cached", "slateBlue", "fgDim") + g("available", "fgDim", "cream")
+    lines += g("used", "cream", "peach") + g("download", "slateBlue", "mauve") + g("upload", "mauve", "peach")
+    lines += g("process", "cream", "peach")
+    BTOP_THEME.parent.mkdir(parents=True, exist_ok=True)
+    BTOP_THEME.write_text("\n".join(lines) + "\n")
+    run("pkill", "-USR2", "-x", "btop")
+
+
+# the yazi template's colours → palette keys
+YAZI_MAP = {"#e2aaa1": "peach", "#e9cdb0": "cream", "#20202f": "bg", "#363849": "surface",
+            "#c08080": "rose", "#9e8c9c": "mauve", "#90a89c": "sage", "#7a8ca8": "slateBlue",
+            "#4d4f63": "border", "#6f7288": "muted"}
+
+
+def apply_yazi(c):
+    """Recolour the yazi theme template (repo yazi/theme.toml); yazi picks it up next time it opens."""
+    src = REPO / "yazi" / "theme.toml"
+    if not src.exists():
+        return
+    t = src.read_text()
+    t = re.sub(r"#[0-9a-fA-F]{6}", lambda mt: c[YAZI_MAP[mt.group(0).lower()]] if mt.group(0).lower() in YAZI_MAP else mt.group(0), t)
+    t = "# Generated from the wallpaper palette by quickshell/scripts/wallpaper.py (template: repo yazi/theme.toml)\n" + t
+    YAZI_THEME.parent.mkdir(parents=True, exist_ok=True)
+    if YAZI_THEME.is_symlink():
+        YAZI_THEME.unlink()
+    YAZI_THEME.write_text(t)
+
+
 def apply_starship(c):
     """Rewrite the [palettes.shizuku] block; starship re-reads its config on every prompt."""
     if not STARSHIP.exists():
@@ -657,7 +710,7 @@ def apply_cursor(c):
 
 
 def apply_all(c):
-    for f in (apply_hypr, apply_kitty, apply_nvim, apply_cursor, apply_spicetify, apply_starship, apply_gtk, apply_sddm):
+    for f in (apply_hypr, apply_kitty, apply_nvim, apply_cursor, apply_spicetify, apply_starship, apply_btop, apply_yazi, apply_gtk, apply_sddm):
         try:
             f(c)
         except Exception as ex:  # one app failing shouldn't stop the rest

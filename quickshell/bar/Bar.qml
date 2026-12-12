@@ -22,6 +22,7 @@ Scope {
             id: win
             required property var modelData
             screen: modelData
+            visible: !Theme.Controls.focus      // focus mode hides the bar
 
             readonly property string which: Theme.Controls.open
             readonly property bool here: Theme.Controls.screen === "" || Theme.Controls.screen === modelData.name

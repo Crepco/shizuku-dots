@@ -15,6 +15,26 @@ QtObject {
     property bool dnd: false
     property bool nightLight: false
 
+    // focus mode: bar hidden, popups silenced, wallpaper dimmed, a countdown on top
+    // (modes/Focus.qml draws the timer and ends the session)
+    property bool focus: false
+    property real focusEnd: 0          // ms since epoch
+    property int focusMins: 25
+    property bool _dndBefore: false
+    function startFocus(mins) {
+        if (!focus) _dndBefore = dnd
+        focusMins = mins > 0 ? mins : 25
+        focusEnd = Date.now() + focusMins * 60000
+        dnd = true
+        focus = true
+    }
+    function stopFocus() {
+        if (!focus) return
+        focus = false
+        dnd = _dndBefore
+    }
+    function toggleFocus() { focus ? stopFocus() : startFocus(focusMins) }
+
     function _resolve(name) {
         switch (name) {
             // the control center lives in the middle island's "Controls" tab

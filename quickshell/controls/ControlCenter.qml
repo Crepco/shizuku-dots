@@ -229,6 +229,16 @@ Item {
                         Quickshell.execDetached(["bash", "-c", "sleep 0.4; c=$(hyprpicker -a) && [ -n \"$c\" ] && notify-send 'Colour copied' \"$c\""])
                     }
                 }
+                QuickTile {
+                    Layout.fillWidth: true
+                    Layout.columnSpan: 2
+                    icon: "\u{F051F}"
+                    title: Theme.Controls.focus ? "Focus · tap to end" : "Focus"
+                    subtitle: Theme.Controls.focus ? "until " + Qt.formatTime(new Date(Theme.Controls.focusEnd), "h:mm ap")
+                                                   : Theme.Controls.focusMins + " min · hides the bar, silences popups"
+                    active: Theme.Controls.focus
+                    onToggled: { Theme.Controls.close(); Theme.Controls.toggleFocus() }
+                }
             }
 
             // ── Footer ──
