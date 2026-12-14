@@ -376,6 +376,22 @@ hl.window_rule({
 	match = { class = "xdg-desktop-portal-gtk" },
 	float = true,
 })
+-- the Nautilus file picker (xdg-desktop-portal-gnome) is a dialog of the app
+-- that asked; it shares Nautilus's class, so match it by being modal
+hl.window_rule({
+	name = "float-nautilus-picker",
+	match = { class = "^org.gnome.Nautilus$", modal = true },
+	float = true,
+	center = true,
+	size = "1100 700",
+})
+hl.window_rule({
+	name = "float-nautilus-picker-titles",
+	match = { class = "^org.gnome.Nautilus$", title = "^(Open|Save|Attach|Upload|Select|Choose|Export|Import).*" },
+	float = true,
+	center = true,
+	size = "1100 700",
+})
 
 -- Spotify — subtle transparency so the blurred wallpaper bleeds through
 hl.window_rule({
