@@ -25,6 +25,7 @@ link quickshell quickshell
 link kitty      kitty
 link fastfetch  fastfetch
 link fontconfig fontconfig  # Nunito / JetBrains Mono as the default fonts
+link xdg-desktop-portal xdg-desktop-portal   # Nautilus as the file picker
 link gtk        gtk-3.0
 link btop       btop
 link yazi       yazi
