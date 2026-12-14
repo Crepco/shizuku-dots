@@ -276,6 +276,7 @@ bind(key("SHIFT + W"), hl.dsp.exec_cmd("qs ipc call wallpaper toggle"), "Shell: 
 bind(key("V"), hl.dsp.exec_cmd("qs ipc call clipboard toggle"), "Shell: Clipboard history")
 bind(key("N"), hl.dsp.exec_cmd("qs ipc call notes toggle"), "Shell: Quick notes")
 bind(key("Z"), hl.dsp.exec_cmd("qs ipc call focus toggle"), "Shell: Focus mode (25 min)")
+bind(key("slash"), hl.dsp.exec_cmd("qs ipc call keys toggle"), "Shell: Shortcut cheatsheet")
 bind(key("Tab"), hl.dsp.exec_cmd("qs ipc call overview toggle"), "Shell: Workspace overview")
 bind(key("L"), hl.dsp.exec_cmd(lock), "Shell: Lock screen")
 
@@ -393,6 +394,11 @@ hl.layer_rule({
 hl.layer_rule({
 	name = "quickshell-overview-blur",
 	match = { namespace = "quickshell-overview" },
+	blur = true,
+})
+hl.layer_rule({
+	name = "quickshell-keys-blur",
+	match = { namespace = "quickshell-keys" },
 	blur = true,
 })
 hl.layer_rule({

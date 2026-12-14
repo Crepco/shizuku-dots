@@ -19,6 +19,7 @@ import "settings"
 import "overview"
 import "polkit"
 import "modes"
+import "keys"
 import "notes"
 
 ShellRoot {
@@ -29,6 +30,7 @@ ShellRoot {
     ModeTransition {}
     Entrance {}
     Focus {}
+    Cheatsheet {}
     Clipboard {}
     Notes {}
     Settings {}

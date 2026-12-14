@@ -34,6 +34,7 @@
 | `Super` + `V` | Clipboard history |
 | `Super` + `N` | Quick notes on paper (saved to `~/Documents/Notes`) |
 | `Super` + `Z` | Focus mode: hides the bar, silences popups, dims the wallpaper for 25 min |
+| `Super` + `/` | Every shortcut on one searchable sheet |
 | `Super` + `Tab` | Workspace overview |
 | `Super` + `L` | Lock |
 | `Super` + `T` / `B` / `E` | Terminal / browser / files |
