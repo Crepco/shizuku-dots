@@ -585,6 +585,25 @@ def apply_starship(c):
     STARSHIP.write_text(s)
 
 
+def icon_theme(light):
+    """The recoloured Shizuku icons once built (scripts/icons.py), else plain Papirus."""
+    try:
+        name = (CACHE / "icon-theme").read_text().strip()
+        if (HOME / ".local" / "share" / "icons" / name / "index.theme").exists():
+            return name
+    except OSError:
+        pass
+    return "Papirus" if light else "Papirus-Dark"
+
+
+def apply_icons(c):
+    """Rebuild the Shizuku icon theme in the background (~3 s); it switches itself over when done."""
+    job = CACHE / "icons-job.json"
+    job.write_text(json.dumps({"colors": c, "mode": get_mode()}))
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve().parent / "icons.py"), str(job)],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
 def apply_gtk(c):
     """Fill templates/gtk.css with the palette and flip GTK / libadwaita / portals to light or dark."""
     light = get_mode() == "light"
@@ -602,12 +621,12 @@ def apply_gtk(c):
         t = ini.read_text()
         t = re.sub(r"^gtk-theme-name=.*$", f"gtk-theme-name={'Adwaita' if light else 'Adwaita-dark'}", t, flags=re.M)
         t = re.sub(r"^gtk-application-prefer-dark-theme=.*$", f"gtk-application-prefer-dark-theme={'false' if light else 'true'}", t, flags=re.M)
-        t = re.sub(r"^gtk-icon-theme-name=.*$", f"gtk-icon-theme-name={'Papirus' if light else 'Papirus-Dark'}", t, flags=re.M)
+        t = re.sub(r"^gtk-icon-theme-name=.*$", f"gtk-icon-theme-name={icon_theme(light)}", t, flags=re.M)
         ini.write_text(t)
     gs = ["gsettings", "set", "org.gnome.desktop.interface"]
     run(*gs, "color-scheme", "prefer-light" if light else "prefer-dark")
     run(*gs, "gtk-theme", "Adwaita" if light else "Adwaita-dark")
-    run(*gs, "icon-theme", "Papirus" if light else "Papirus-Dark")
+    run(*gs, "icon-theme", icon_theme(light))
 
 
 def apply_sddm(c):
@@ -710,7 +729,7 @@ def apply_cursor(c):
 
 
 def apply_all(c):
-    for f in (apply_hypr, apply_kitty, apply_nvim, apply_cursor, apply_spicetify, apply_starship, apply_btop, apply_yazi, apply_gtk, apply_sddm):
+    for f in (apply_hypr, apply_kitty, apply_nvim, apply_cursor, apply_spicetify, apply_starship, apply_btop, apply_yazi, apply_gtk, apply_icons, apply_sddm):
         try:
             f(c)
         except Exception as ex:  # one app failing shouldn't stop the rest
