@@ -42,6 +42,8 @@
 
 ## Install
 
+### Arch
+
 ```bash
 sudo pacman -S --needed hyprland quickshell kitty fastfetch btop yazi neovim starship \
     brightnessctl wireplumber playerctl networkmanager bluez bluez-utils hyprpolkitagent \
@@ -56,10 +58,20 @@ git clone https://github.com/Crepco/shizuku-dots.git && cd shizuku-dots && ./ins
 
 [install.sh](install.sh) symlinks each folder into `~/.config/`, backing up anything already there (`hyprland/` links to `~/.config/hypr/`). Put wallpapers in `~/Pictures/wallpapers` and pick one with `Super` + `Shift` + `W`.
 
+### Ubuntu
+
+Needs **Ubuntu 26.10 or newer**. Older releases, 26.04 LTS included, ship a Hyprland without the Lua config this rice uses (0.55+) and no Quickshell.
+
+```bash
+sudo apt install git && git clone https://github.com/Crepco/shizuku-dots.git && cd shizuku-dots && ./install-ubuntu.sh
+```
+
+[install-ubuntu.sh](install-ubuntu.sh) checks your Ubuntu version, installs everything with apt, adds the two things Ubuntu doesn't package (the JetBrainsMono Nerd Font and yazi, from their GitHub releases into `~/.local`), then runs `install.sh`. Log out and pick **Hyprland (uwsm-managed)** at the login screen. Add `--yes` to skip apt's confirmation. The bar logo and lock screen show your distro's name and logo.
+
 ### Login screen (optional)
 
 ```bash
-sudo pacman -S --needed sddm && ./sddm/install.sh
+sudo pacman -S --needed sddm && ./sddm/install.sh      # Ubuntu: sudo apt install sddm && ./sddm/install.sh
 ```
 
 Preview it, and only then switch it on:

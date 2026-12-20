@@ -102,7 +102,7 @@ Item {
                     }
                     Text {
                         anchors.centerIn: parent
-                        text: "\uF303"
+                        text: Theme.Distro.logo
                         color: Theme.Shizuku.bg
                         font.family: Theme.Fonts.family
                         font.pixelSize: 20

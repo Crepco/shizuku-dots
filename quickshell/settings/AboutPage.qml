@@ -12,7 +12,7 @@ ColumnLayout {
     id: root
     spacing: 14
     property var info: []
-    readonly property var icons: ({ System: "\u{F08C7}", Kernel: "\u{F0493}", Hyprland: "\u{F05B2}", Processor: "\u{F0EE0}",
+    readonly property var icons: ({ System: Theme.Distro.logo, Kernel: "\u{F0493}", Hyprland: "\u{F05B2}", Processor: "\u{F0EE0}",
                                     Memory: "\u{F035B}", Disk: "\u{F02CA}", Uptime: "\u{F051F}", Shell: "\u{F018D}" })
 
     Process {

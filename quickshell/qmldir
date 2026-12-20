@@ -9,3 +9,4 @@ singleton Media 1.0 Media.qml
 singleton Notifs 1.0 Notifs.qml
 singleton Displays 1.0 Displays.qml
 singleton Prefs 1.0 Prefs.qml
+singleton Distro 1.0 Distro.qml

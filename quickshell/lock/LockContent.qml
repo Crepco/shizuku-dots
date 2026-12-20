@@ -151,14 +151,14 @@ Item {
                         y: 58
                         spacing: 30
                         Text {
-                            text: "\u{F08C7}"
+                            text: Theme.Distro.logo
                             color: Theme.Shizuku.peach
                             font.family: Theme.Fonts.mono
                             font.pixelSize: 96
                         }
                         ColumnLayout {
                             spacing: 5
-                            FetchLine { k: "OS  "; v: "Arch Linux" }
+                            FetchLine { k: "OS  "; v: Theme.Distro.name }
                             FetchLine { k: "WM  "; v: "Hyprland" }
                             FetchLine { k: "USER"; v: root.user }
                             FetchLine { k: "UP  "; v: Theme.SysStats.uptime }
