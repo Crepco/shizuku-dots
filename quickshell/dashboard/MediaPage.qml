@@ -6,13 +6,17 @@ import Quickshell.Widgets
 import Quickshell.Services.Mpris
 import "../" as Theme
 
-// Media tab: round album art on the left; in the middle the player, two lines of
+// Media tab: round album art spinning inside the cava ring on the left; in the middle the player, two lines of
 // synced lyrics, title · artist, a seek bar and the controls; on the right the
 // little dancer (she dances while music plays). Lyrics come from the `lyrics`
 // command (bin/lyrics --json: a .lrc beside local music, else lrclib.net).
 Item {
     id: root
-    implicitHeight: 270
+    implicitHeight: 284
+
+    // ── cava (only runs while this tab exists) ──
+    readonly property var bars: cava.bars
+    Cava { id: cava }
 
     readonly property var player: Theme.Media.player
     readonly property bool playing: Theme.Media.playing
@@ -76,37 +80,88 @@ Item {
 
     // the player's app icon (Spotify, Brave…)
     function appIcon(p) {
-        if (!p) return ""
+        // reading the app list makes this re-run once it has loaded (it's empty at startup)
+        if (!p || DesktopEntries.applications.values.length === 0) return ""
         const e = DesktopEntries.heuristicLookup(p.desktopEntry || p.identity || "")
         return e ? Quickshell.iconPath(e.icon, true) : ""
     }
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 6
-        spacing: 26
+        anchors.leftMargin: 0
+        spacing: 20
 
-        // ── round album art ──
-        ClippingRectangle {
-            Layout.preferredWidth: 196
-            Layout.preferredHeight: 196
+        // ── round album art, spinning like a record inside the visualizer ──
+        Item {
+            id: viz
+            Layout.preferredWidth: 280
+            Layout.preferredHeight: 280
             Layout.alignment: Qt.AlignVCenter
-            radius: width / 2
-            color: Theme.Shizuku.surface
-            Image {
-                anchors.fill: parent
-                source: Theme.Media.art
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                visible: status === Image.Ready
+            readonly property int n: root.bars.length
+            readonly property real artR: 84
+
+            // cava bars mirrored left/right so lows sit at the top and highs meet at the bottom
+            Repeater {
+                model: viz.n * 2
+                Item {
+                    required property int index
+                    readonly property int bi: index < viz.n ? index : (viz.n * 2 - 1 - index)
+                    readonly property real v: (root.bars[bi] ?? 0) / 100
+                    x: viz.width / 2; y: viz.height / 2
+                    rotation: (index + 0.5) * 360 / (viz.n * 2)
+                    Rectangle {
+                        x: -width / 2
+                        y: -(viz.artR + 10) - height
+                        width: 4
+                        height: 4 + parent.v * 40
+                        radius: 2
+                        color: Qt.tint(Theme.Shizuku.peach, Theme.Shizuku.alpha(Theme.Shizuku.cream, parent.bi / Math.max(1, viz.n)))
+                        opacity: 0.45 + parent.v * 0.55
+                    }
+                }
             }
-            Text {
+
+            // progress ring just outside the art
+            Ring {
                 anchors.centerIn: parent
-                visible: Theme.Media.art === ""
-                text: "󰎈"
-                color: Theme.Shizuku.muted
-                font.family: Theme.Fonts.mono
-                font.pixelSize: 54
+                width: viz.artR * 2 + 12; height: width
+                thickness: 3
+                value: Theme.Media.progress
+                track: Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.08)
+            }
+
+            ClippingRectangle {
+                anchors.centerIn: parent
+                width: viz.artR * 2; height: width; radius: width / 2
+                color: Theme.Shizuku.surface
+                Image {
+                    anchors.fill: parent
+                    source: Theme.Media.art
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    visible: status === Image.Ready
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: Theme.Media.art === ""
+                    text: "󰎈"
+                    color: Theme.Shizuku.muted
+                    font.family: Theme.Fonts.mono
+                    font.pixelSize: 48
+                }
+                // spindle
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 18; height: 18; radius: 9
+                    color: Theme.Shizuku.bg
+                    border.width: 2
+                    border.color: Theme.Shizuku.alpha(Theme.Shizuku.cream, 0.5)
+                }
+                RotationAnimator on rotation {
+                    from: 0; to: 360; duration: 14000
+                    loops: Animation.Infinite
+                    running: root.playing
+                }
             }
         }
 
