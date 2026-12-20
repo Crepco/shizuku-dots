@@ -146,6 +146,27 @@ RowLayout {
                     ls === MprisLoopState.None ? MprisLoopState.Playlist
                   : ls === MprisLoopState.Playlist ? MprisLoopState.Track : MprisLoopState.None
             }
+            Item { Layout.fillWidth: true }
+            // a little dancer standing on the seek bar: dances while music plays,
+            // holds her pose when it's paused
+            // (frames in one PNG sheet: 16 across, 40 ms each; assets/dancer.png)
+            AnimatedSprite {
+                Layout.alignment: Qt.AlignBottom
+                Layout.bottomMargin: -16
+                Layout.rightMargin: 6
+                Layout.preferredWidth: 123
+                Layout.preferredHeight: 96
+                source: "../assets/dancer.png"
+                frameWidth: 123
+                frameHeight: 96
+                frameCount: 298
+                frameDuration: 40
+                interpolate: false
+                running: Theme.Media.playing    // stands still when the music stops
+                smooth: true
+                opacity: Theme.Media.playing ? 1 : 0.6
+                Behavior on opacity { NumberAnimation { duration: 400 } }
+            }
         }
 
         // seek bar
