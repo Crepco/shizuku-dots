@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HOME = Path.home()
@@ -760,16 +761,19 @@ def cursor_prefs():
             "size": int(cur.get("size", 24)) if str(cur.get("size", 24)).isdigit() else 24}
 
 
+def _dot_colours(c, colour):
+    rgb = lambda hx: tuple(int(hx[i:i + 2], 16) for i in (1, 3, 5))
+    if colour == "accent":       # the wallpaper accent, rimmed with the background
+        return rgb(c["peach"]), rgb(c["bg"])
+    if colour == "light":        # pale dot, dark rim
+        return rgb(c["fg"]), rgb(c["bg"])
+    # near black with a light rim (default)
+    return tuple(round(v * 0.45) for v in rgb(c["bg"])), (rgb(c["fg"]) if get_mode() == "dark" else (255, 255, 255))
+
+
 def _dot_cursors(out, c):
     rgb = lambda hx: tuple(int(hx[i:i + 2], 16) for i in (1, 3, 5))
-    colour = cursor_prefs()["colour"]
-    if colour == "accent":       # the wallpaper accent, rimmed with the background
-        ink, rim = rgb(c["peach"]), rgb(c["bg"])
-    elif colour == "light":      # pale dot, dark rim
-        ink, rim = rgb(c["fg"]), rgb(c["bg"])
-    else:                        # near black with a light rim (default)
-        ink = tuple(round(v * 0.45) for v in rgb(c["bg"]))
-        rim = rgb(c["fg"]) if get_mode() == "dark" else (255, 255, 255)
+    ink, rim = _dot_colours(c, cursor_prefs()["colour"])
     for shape, names in (("pointer", DOT_POINTER), ("hand", DOT_HAND), ("text", DOT_TEXT), ("wait", DOT_WAIT)):
         imgs = _dot_images(shape, ink, rim)
         for nm in names:
@@ -779,10 +783,86 @@ def _dot_cursors(out, c):
             _xcursor_write(dst, imgs)
 
 
+def _cursor_painter(c):
+    """Premultiplied-ARGB pixel → the same pixel in the palette: dark body → fg,
+    light outline → bg; the soft drop shadow stays a shadow."""
+    rgb = lambda hx: tuple(int(hx[i:i + 2], 16) for i in (1, 3, 5))
+    body, edge = rgb(c["fg"]), rgb(c["bg"])
+    cache = {}
+
+    def paint(p):
+        q = cache.get(p)
+        if q is not None:
+            return q
+        a = p >> 24
+        if a == 0:
+            q = p
+        else:
+            r, g, b = (p >> 16 & 255) * 255 // a, (p >> 8 & 255) * 255 // a, (p & 255) * 255 // a
+            light = (r + g + b) / 765
+            if a < 200 and light < 0.5:
+                q = p
+            else:
+                nr, ng, nb = (round((body[k] * (1 - light) + edge[k] * light) * a / 255) for k in range(3))
+                q = a << 24 | nr << 16 | ng << 8 | nb
+        cache[p] = q
+        return q
+    return paint
+
+
+CURSOR_PREVIEWS = CACHE / "cursor-previews"
+
+
+def cursor_previews(c):
+    """One PNG per style (its arrow, as it would look now) for Settings → Cursor."""
+    import array
+    import struct
+    CURSOR_PREVIEWS.mkdir(parents=True, exist_ok=True)
+    paint = _cursor_painter(c)
+
+    def first(path, sizes):
+        try:
+            imgs = list(_xcursor_images(path.resolve().read_bytes(), sizes))
+        except OSError:
+            return None
+        return max(imgs, key=lambda i: i[0]) if imgs else None
+
+    def save(style, img, recolour):
+        size, w, h, xh, yh, delay, px = img
+        a = array.array("I", px)
+        raw = bytearray()
+        for v in a:
+            if recolour:
+                v = paint(v)
+            al = v >> 24
+            r, g, b = v >> 16 & 255, v >> 8 & 255, v & 255
+            if al:
+                r, g, b = (min(255, x * 255 // al) for x in (r, g, b))
+            raw += bytes((r, g, b, al))
+        tmp = CURSOR_PREVIEWS / f"{style}.rgba"
+        tmp.write_bytes(raw)
+        run("magick", "-size", f"{w}x{h}", "-depth", "8", f"rgba:{tmp}", str(CURSOR_PREVIEWS / f"{style}.png"))
+        tmp.unlink(missing_ok=True)
+
+    pref = cursor_prefs()
+    ink, rim = _dot_colours(c, pref["colour"])
+    dot = [i for i in _dot_images("pointer", ink, rim) if i[0] == 48]
+    if dot:
+        save("dot", dot[0], False)
+    big = (48, 40, 36, 32)
+    if (img := first(CURSOR_SRC / "default", big)):
+        save("arrow", img, True)
+        save("adwaita", img, False)
+    if BIBATA_SRC.is_dir() and (img := first(BIBATA_SRC / "left_ptr", big)):
+        save("bibata", img, True)
+    (CURSOR_PREVIEWS / "stamp").write_text(str(time.time()))
+
+
 def apply_cursor(c):
     import array
     prefs = cursor_prefs()
     csize = str(prefs["size"])
+    cursor_previews(c)
     if prefs["style"] == "adwaita" or not CURSOR_SRC.is_dir():   # the stock cursor, as it ships
         CURSOR_FILE.write_text("Adwaita\n")
         run("hyprctl", "setcursor", "Adwaita", csize)
@@ -792,20 +872,7 @@ def apply_cursor(c):
     # Bibata's rounded shapes when picked (and installed), else Adwaita's
     bibata = prefs["style"] == "bibata" and BIBATA_SRC.is_dir()
     src, sizes = (BIBATA_SRC, BIBATA_SIZES) if bibata else (CURSOR_SRC, CURSOR_SIZES)
-    rgb = lambda hx: tuple(int(hx[i:i + 2], 16) for i in (1, 3, 5))
-    body, edge = rgb(c["fg"]), rgb(c["bg"])
-    cache = {}
-
-    def paint(p):              # premultiplied ARGB in, premultiplied ARGB out
-        a = p >> 24
-        if a == 0:
-            return p
-        r, g, b = (p >> 16 & 255) * 255 // a, (p >> 8 & 255) * 255 // a, (p & 255) * 255 // a
-        light = (r + g + b) / 765
-        if a < 200 and light < 0.5:      # the soft drop shadow stays a shadow
-            return p
-        nr, ng, nb = (round((body[k] * (1 - light) + edge[k] * light) * a / 255) for k in range(3))
-        return a << 24 | nr << 16 | ng << 8 | nb
+    paint = _cursor_painter(c)
 
     old = CURSOR_FILE.read_text().strip() if CURSOR_FILE.exists() else ""
     name = "Shizuku-b" if old == "Shizuku-a" else "Shizuku-a"
@@ -826,10 +893,7 @@ def apply_cursor(c):
         for size, w, h, xh, yh, delay, px in _xcursor_images(f.read_bytes(), sizes):
             a = array.array("I", px)
             for i, p in enumerate(a):
-                q = cache.get(p)
-                if q is None:
-                    q = cache[p] = paint(p)
-                a[i] = q
+                a[i] = paint(p)
             imgs.append((size, w, h, xh, yh, delay, a.tobytes()))
         if dst.is_symlink():
             dst.unlink()

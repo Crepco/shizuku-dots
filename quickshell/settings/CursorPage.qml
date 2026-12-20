@@ -15,6 +15,11 @@ Page {
     readonly property string style: p.get("cursor", "style", "dot")
     readonly property string colour: p.get("cursor", "colour", "ink")
     readonly property int size: p.get("cursor", "size", 24)
+    // each style's real arrow, rendered by scripts/wallpaper.py into this folder
+    readonly property string previews: Quickshell.env("HOME") + "/.cache/shizuku/cursor-previews/"
+    property string stamp: ""
+    FileView { path: page.previews + "stamp"; watchChanges: true; printErrors: false; onFileChanged: reload(); onLoaded: page.stamp = text().trim() }
+    Component.onCompleted: rebuild.restart()   // fresh previews for the current wallpaper
     // Bibata is a separate package; its tile only works once it's installed
     readonly property bool bibata: bibataCheck.loaded
     FileView { id: bibataCheck; path: "/usr/share/icons/Bibata-Modern-Classic/index.theme"; printErrors: false; watchChanges: true; onFileChanged: reload() }
@@ -30,60 +35,18 @@ Page {
         onTriggered: Quickshell.execDetached(["python3", Quickshell.shellDir + "/scripts/wallpaper.py", "cursor"])
     }
 
-    // the dot's colours, as the script paints them
-    readonly property color ink: colour === "accent" ? Theme.Shizuku.peach
-                               : colour === "light" ? Theme.Shizuku.fg
-                               : Qt.darker(Theme.Shizuku.bg, 2.2)
-    readonly property color rim: colour === "ink" ? (Theme.Shizuku.light ? "white" : Theme.Shizuku.fg) : Theme.Shizuku.bg
-
     Section { text: "STYLE" }
     RowLayout {
         Layout.fillWidth: true
         spacing: 12
+        StyleTile { id_: "dot"; name: "Dot"; hint: "A dot that opens into a ring over links" }
+        StyleTile { id_: "arrow"; name: "Arrow"; hint: "The classic arrow in your palette" }
         StyleTile {
-            id_: "dot"; name: "Dot"; hint: "A dot that opens into a ring over links"
-            Rectangle {   // the dot
-                anchors.centerIn: parent
-                width: 22; height: 22; radius: 11
-                color: page.ink
-                border.width: 2; border.color: page.rim
-            }
-        }
-        StyleTile {
-            id_: "arrow"; name: "Arrow"; hint: "The classic arrow in your palette"
-            Text {
-                anchors.centerIn: parent
-                text: "\u{F01BF}"
-                color: Theme.Shizuku.fg
-                style: Text.Outline; styleColor: Theme.Shizuku.bg
-                font.family: Theme.Fonts.mono
-                font.pixelSize: 40
-            }
-        }
-        StyleTile {
-            id_: "bibata"; name: "Bibata"; hint: page.bibata ? "Bibata's rounded shapes in your palette" : "Install: yay -S bibata-cursor-theme-bin"
+            id_: "bibata"; name: "Bibata"
+            hint: page.bibata ? "Bibata's rounded shapes in your palette" : "Install: yay -S bibata-cursor-theme-bin"
             usable: page.bibata
-            Text {
-                anchors.centerIn: parent
-                text: "\u{F01BF}"
-                color: Theme.Shizuku.peach
-                style: Text.Outline; styleColor: Theme.Shizuku.bg
-                font.family: Theme.Fonts.mono
-                font.pixelSize: 40
-                opacity: page.bibata ? 1 : 0.35
-            }
         }
-        StyleTile {
-            id_: "adwaita"; name: "Classic"; hint: "Adwaita, as it ships"
-            Text {
-                anchors.centerIn: parent
-                text: "\u{F01BF}"
-                color: "black"
-                style: Text.Outline; styleColor: "white"
-                font.family: Theme.Fonts.mono
-                font.pixelSize: 40
-            }
-        }
+        StyleTile { id_: "adwaita"; name: "Classic"; hint: "Adwaita, as it ships" }
     }
 
     Section { text: "DOT COLOUR"; visible: page.style === "dot" }
@@ -121,7 +84,6 @@ Page {
         property string id_: ""
         property string name: ""
         property string hint: ""
-        default property alias preview: art.data
         property bool usable: true
         readonly property bool chosen: page.style === id_
         Layout.fillWidth: true
@@ -135,9 +97,20 @@ Page {
             anchors.fill: parent
             anchors.margins: 14
             spacing: 4
-            Item { id: art; Layout.fillWidth: true; Layout.fillHeight: true }
+            Item {
+                Layout.fillWidth: true; Layout.fillHeight: true
+                Image {
+                    anchors.centerIn: parent
+                    width: 48; height: 48
+                    source: page.stamp ? "file://" + page.previews + tile.id_ + ".png?" + page.stamp : ""
+                    cache: false
+                    smooth: false
+                    fillMode: Image.PreserveAspectFit
+                    opacity: tile.usable ? 1 : 0.3
+                }
+            }
             Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: tile.name; color: tile.chosen ? Theme.Shizuku.peach : Theme.Shizuku.fg; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeMd; font.weight: Font.Bold }
-            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: tile.hint; color: Theme.Shizuku.fgDim; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeSm - 1; wrapMode: Text.WordWrap }
+            Text { Layout.fillWidth: true; Layout.preferredHeight: 32; verticalAlignment: Text.AlignTop; horizontalAlignment: Text.AlignHCenter; text: tile.hint; color: Theme.Shizuku.fgDim; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeSm - 1; wrapMode: Text.WordWrap }
         }
         MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: tile.usable ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: if (tile.usable) page.pick("style", tile.id_) }
     }
