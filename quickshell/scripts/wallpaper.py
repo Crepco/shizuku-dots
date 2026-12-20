@@ -7,6 +7,7 @@
   wallpaper.py remove <path>   move one to the bin
   wallpaper.py apply           re-push the current colours to every app
   wallpaper.py mode [dark|light|toggle]   switch light / dark (no arg: print it)
+  wallpaper.py cursor          rebuild the cursor from Settings → Cursor
 
 Wallpapers live in ~/Pictures/wallpapers (images, .gif, .mp4/.webm/.mkv/.mov).
 Quickshell draws the wallpaper itself (images, gifs and videos) and reads
@@ -744,10 +745,28 @@ def _dot_images(shape, ink, rim):
     return out
 
 
+def cursor_prefs():
+    """Settings → Cursor (saved in ~/.config/hypr/prefs.json): style, dot colour, size."""
+    try:
+        cur = json.loads((HOME / ".config" / "hypr" / "prefs.json").read_text()).get("cursor", {})
+    except (OSError, ValueError):
+        cur = {}
+    style = cur.get("style", "dot")
+    return {"style": style if style in ("dot", "arrow", "adwaita") else "dot",
+            "colour": cur.get("colour", "ink"),
+            "size": int(cur.get("size", 24)) if str(cur.get("size", 24)).isdigit() else 24}
+
+
 def _dot_cursors(out, c):
     rgb = lambda hx: tuple(int(hx[i:i + 2], 16) for i in (1, 3, 5))
-    ink = tuple(round(v * 0.45) for v in rgb(c["bg"]))      # near black, a breath of the palette
-    rim = rgb(c["fg"]) if get_mode() == "dark" else (255, 255, 255)
+    colour = cursor_prefs()["colour"]
+    if colour == "accent":       # the wallpaper accent, rimmed with the background
+        ink, rim = rgb(c["peach"]), rgb(c["bg"])
+    elif colour == "light":      # pale dot, dark rim
+        ink, rim = rgb(c["fg"]), rgb(c["bg"])
+    else:                        # near black with a light rim (default)
+        ink = tuple(round(v * 0.45) for v in rgb(c["bg"]))
+        rim = rgb(c["fg"]) if get_mode() == "dark" else (255, 255, 255)
     for shape, names in (("pointer", DOT_POINTER), ("hand", DOT_HAND), ("text", DOT_TEXT), ("wait", DOT_WAIT)):
         imgs = _dot_images(shape, ink, rim)
         for nm in names:
@@ -759,7 +778,13 @@ def _dot_cursors(out, c):
 
 def apply_cursor(c):
     import array
-    if not CURSOR_SRC.is_dir():
+    prefs = cursor_prefs()
+    csize = str(prefs["size"])
+    if prefs["style"] == "adwaita" or not CURSOR_SRC.is_dir():   # the stock cursor, as it ships
+        CURSOR_FILE.write_text("Adwaita\n")
+        run("hyprctl", "setcursor", "Adwaita", csize)
+        run("gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", "Adwaita")
+        run("gsettings", "set", "org.gnome.desktop.interface", "cursor-size", csize)
         return
     rgb = lambda hx: tuple(int(hx[i:i + 2], 16) for i in (1, 3, 5))
     body, edge = rgb(c["fg"]), rgb(c["bg"])
@@ -801,10 +826,12 @@ def apply_cursor(c):
         if dst.is_symlink():
             dst.unlink()
         _xcursor_write(dst, imgs)
-    _dot_cursors(out, c)
+    if prefs["style"] == "dot":
+        _dot_cursors(out, c)
     CURSOR_FILE.write_text(name + "\n")
-    run("hyprctl", "setcursor", name, "24")
+    run("hyprctl", "setcursor", name, csize)
     run("gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", name)
+    run("gsettings", "set", "org.gnome.desktop.interface", "cursor-size", csize)
 
 
 def apply_all(c):
@@ -866,5 +893,7 @@ if __name__ == "__main__":
         cmd_remove(a[1])
     elif a[:1] == ["apply"]:
         cmd_apply()
+    elif a[:1] == ["cursor"]:
+        apply_cursor(json.loads(THEME.read_text())["colors"])
     else:
         sys.exit(__doc__)

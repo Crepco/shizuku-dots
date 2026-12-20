@@ -81,8 +81,10 @@ end)
 -- India time for everything Hyprland launches (system clock is UTC until
 -- `sudo timedatectl set-timezone Asia/Kolkata` is run)
 hl.env("TZ", "Asia/Kolkata")
-hl.env("XCURSOR_SIZE", "24")
-hl.env("HYPRCURSOR_SIZE", "24")
+-- cursor size from Settings → Cursor
+local cursorSize = tostring(math.floor(tonumber(pref("cursor", "size", 24)) or 24))
+hl.env("XCURSOR_SIZE", cursorSize)
+hl.env("HYPRCURSOR_SIZE", cursorSize)
 -- cursor painted from the wallpaper palette (quickshell/scripts/wallpaper.py);
 -- the file names whichever of Shizuku-a / Shizuku-b is current
 do
@@ -91,7 +93,7 @@ do
 	if f then f:close() end
 	hl.env("XCURSOR_THEME", name)
 	hl.env("HYPRCURSOR_THEME", name)
-	hl.exec_cmd("hyprctl setcursor " .. name .. " 24")
+	hl.exec_cmd("hyprctl setcursor " .. name .. " " .. cursorSize)
 end
 -- Icon theme for the Quickshell launcher/notifications (Qt can't find one on its own)
 hl.env("QS_ICON_THEME", "Papirus-Dark")

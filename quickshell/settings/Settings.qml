@@ -29,6 +29,7 @@ Scope {
         { id: "wallpapers", name: "Wallpapers", icon: "\u{F02E9}", group: "Look" },
         { id: "appearance", name: "Appearance", icon: "\u{F03D8}", group: "Look" },
         { id: "look",       name: "Windows",    icon: "\u{F05B2}", group: "Look" },
+        { id: "cursor",     name: "Cursor",     icon: "\u{F01BF}", group: "Look" },
         { id: "sound",      name: "Sound",      icon: "\u{F057E}", group: "System" },
         { id: "network",    name: "Network",    icon: "\u{F05A9}", group: "System" },
         { id: "input",      name: "Mouse & keys", icon: "\u{F037D}", group: "System" },
@@ -294,7 +295,7 @@ Scope {
                         id: loader
                         anchors { fill: parent; leftMargin: 30; rightMargin: 30; topMargin: 26; bottomMargin: 20 }
                         sourceComponent: ({ appearance: appearanceC, look: lookC, sound: soundC, network: networkC,
-                                            input: inputC, keys: keysC, apps: appsC, battery: batteryC,
+                                            input: inputC, cursor: cursorC, keys: keysC, apps: appsC, battery: batteryC,
                                             displays: displaysC, idle: idleC, about: aboutC })[root.page] ?? wallpapersC
                         // each page rises in
                         onLoaded: { item.opacity = 0; rise.restart() }
@@ -314,6 +315,7 @@ Scope {
             Component { id: soundC; SoundPage {} }
             Component { id: networkC; NetworkPage {} }
             Component { id: inputC; InputPage {} }
+            Component { id: cursorC; CursorPage {} }
             Component { id: appsC; AppsPage {} }
             Component { id: batteryC; BatteryPage {} }
             Component { id: idleC; IdlePage {} }

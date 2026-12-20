@@ -14,7 +14,7 @@
 
 ## Features
 
-- **Colours from the wallpaper** (built in OKLCH), in dark and light mode, pushed live (switching light/dark ripples out from the cursor) to the shell, Hyprland borders, kitty, Neovim, GTK, the mouse cursor (a dot that opens into a ring over links), Spotify (spicetify), starship, fastfetch, btop, yazi, soft file and folder icons drawn for the rice and the login screen
+- **Colours from the wallpaper** (built in OKLCH), in dark and light mode, pushed live (switching light/dark ripples out from the cursor) to the shell, Hyprland borders, kitty, Neovim, GTK, the mouse cursor (a dot that opens into a ring over links; style, colour and size in Settings → Cursor), Spotify (spicetify), starship, fastfetch, btop, yazi, soft file and folder icons drawn for the rice and the login screen
 - **Login entrance**: the screen fades up from black, the bar islands drop in one by one and the clock spins onto the time
 - **Live wallpapers** (images, gifs, video) with a slanted carousel picker and wipe transition; paused under fullscreen apps and the lock screen
 - **Dynamic island bar**: hover the clock for now playing, a visualiser, skip and volume; click for the dashboard, media, performance and controls
