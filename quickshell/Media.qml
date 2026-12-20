@@ -4,13 +4,14 @@ import Quickshell
 import Quickshell.Services.Mpris
 
 // Active MPRIS player shared by the dashboard. Prefers the one you picked,
-// then whatever is playing, then any controllable player.
+// then whatever is playing, then one with a song loaded, then any controllable player.
 Singleton {
     id: root
     property string chosenId: ""
     readonly property var players: Mpris.players.values
     readonly property var player: players.find(p => p.identity === chosenId)
         ?? players.find(p => p.isPlaying)
+        ?? players.find(p => p.canControl && p.trackTitle)   // a paused song beats an idle browser tab
         ?? players.find(p => p.canControl)
         ?? players[0] ?? null
 

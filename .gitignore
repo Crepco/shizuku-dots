@@ -7,3 +7,4 @@ kitty/shizuku-colors.conf
 hyprland/prefs.json
 hyprland/prefs.lua
 hyprland/monitors.lua
+__pycache__/

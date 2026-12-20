@@ -328,7 +328,26 @@ def compose(cols, rows, st, lines, idx, widx, status, offset, scale=3, note=""):
 
 # ─────────────────────────────── main ───────────────────────────────
 
+def json_mode(args):
+    """lyrics --json ARTIST TITLE ALBUM SECONDS [URL]: the timed lines as JSON,
+    for the shell's Media tab. {"lines": [[seconds, "text"], ...]}"""
+    artist, title, album = (args + ["", "", ""])[:3]
+    try:
+        secs = float(args[3]) if len(args) > 3 else 0.0
+    except ValueError:
+        secs = 0.0
+    url = args[4] if len(args) > 4 else ""
+    try:
+        lines = find_lyrics(artist, title, album, secs, url) if title else []
+        print(json.dumps({"lines": [[round(t, 2), text] for t, text, _ in lines]}))
+    except Exception as e:     # offline etc.: no lyrics this time, nothing cached
+        print(json.dumps({"lines": [], "error": str(e)[:120]}))
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--json":
+        json_mode(sys.argv[2:])
+        return
     name = None
     if len(sys.argv) > 2 and sys.argv[1] in ("-p", "--player"):
         name = sys.argv[2]
