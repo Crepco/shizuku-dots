@@ -679,6 +679,84 @@ def _xcursor_write(path, images):
     path.write_bytes(b"".join(out))
 
 
+# ── dot cursor ──
+# The arrow becomes a small near-black dot with a thin light rim; over links it
+# opens into a ring, over text it's a slim bar, and while busy an arc spins.
+# Drawn here (signed distance + 3×3 supersampling); everything else keeps the
+# palette-painted Adwaita shapes so resize / grab / not-allowed still read.
+DOT_POINTER = ["default", "left_ptr", "arrow", "top_left_arrow", "right_ptr", "context-menu",
+               "alias", "copy", "dnd-copy", "dnd-link", "dnd-none"]
+DOT_HAND = ["pointer", "hand", "hand1", "hand2", "pointing_hand", "link"]
+DOT_TEXT = ["text", "xterm", "ibeam", "vertical-text"]
+DOT_WAIT = ["wait", "watch", "progress", "left_ptr_watch", "half-busy"]
+
+
+def _dot_images(shape, ink, rim):
+    import math
+    import struct as st
+    out = []
+    frames = 8 if shape == "wait" else 1
+    for size in CURSOR_SIZES:
+        s = float(size)
+        c = s / 2
+        rimw = max(1.0, s * 0.05)
+        for f in range(frames):
+            if shape == "pointer":
+                sd = lambda x, y: math.hypot(x - c, y - c) - s * 0.17
+            elif shape == "hand":
+                R, w = s * 0.30, s * 0.07
+                sd = lambda x, y, R=R, w=w: min(abs(math.hypot(x - c, y - c) - R) - w / 2,
+                                                math.hypot(x - c, y - c) - s * 0.06)
+            elif shape == "text":
+                hw, hh, rr = s * 0.055, s * 0.30, s * 0.055
+                def sd(x, y, hw=hw, hh=hh, rr=rr):
+                    qx, qy = abs(x - c) - hw + rr, abs(y - c) - hh + rr
+                    return math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - rr
+            else:  # wait: a 270° arc, turning
+                R, w = s * 0.26, s * 0.085
+                start = f / frames * 2 * math.pi
+                ends = [(c + R * math.cos(start + a), c + R * math.sin(start + a)) for a in (0, 1.5 * math.pi)]
+                def sd(x, y, R=R, w=w, start=start, ends=ends):
+                    ang = (math.atan2(y - c, x - c) - start) % (2 * math.pi)
+                    if ang <= 1.5 * math.pi:
+                        return abs(math.hypot(x - c, y - c) - R) - w / 2
+                    return min(math.hypot(x - ex, y - ey) for ex, ey in ends) - w / 2
+            px = bytearray()
+            n = 3
+            for yy in range(size):
+                for xx in range(size):
+                    ci = cr = 0
+                    for sy in range(n):
+                        for sx in range(n):
+                            d = sd(xx + (sx + 0.5) / n, yy + (sy + 0.5) / n)
+                            if d <= 0:
+                                ci += 1
+                            elif d <= rimw:
+                                cr += 1
+                    a = (ci + cr) / (n * n)
+                    if a <= 0:
+                        px += b"\0\0\0\0"
+                        continue
+                    k = [(ink[i] * ci + rim[i] * cr) / (ci + cr) for i in range(3)]
+                    A = round(a * 255)
+                    px += st.pack("<I", A << 24 | round(k[0] * a) << 16 | round(k[1] * a) << 8 | round(k[2] * a))
+            out.append((size, size, size, size // 2, size // 2, 70 if frames > 1 else 0, bytes(px)))
+    return out
+
+
+def _dot_cursors(out, c):
+    rgb = lambda hx: tuple(int(hx[i:i + 2], 16) for i in (1, 3, 5))
+    ink = tuple(round(v * 0.45) for v in rgb(c["bg"]))      # near black, a breath of the palette
+    rim = rgb(c["fg"]) if get_mode() == "dark" else (255, 255, 255)
+    for shape, names in (("pointer", DOT_POINTER), ("hand", DOT_HAND), ("text", DOT_TEXT), ("wait", DOT_WAIT)):
+        imgs = _dot_images(shape, ink, rim)
+        for nm in names:
+            dst = out / nm
+            if dst.is_symlink() or dst.exists():
+                dst.unlink()
+            _xcursor_write(dst, imgs)
+
+
 def apply_cursor(c):
     import array
     if not CURSOR_SRC.is_dir():
@@ -723,6 +801,7 @@ def apply_cursor(c):
         if dst.is_symlink():
             dst.unlink()
         _xcursor_write(dst, imgs)
+    _dot_cursors(out, c)
     CURSOR_FILE.write_text(name + "\n")
     run("hyprctl", "setcursor", name, "24")
     run("gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", name)
