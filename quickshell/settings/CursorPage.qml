@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import "../" as Theme
 
 // Settings → Cursor: the pointer's style, the dot's colour and the size. Saved
@@ -14,6 +15,9 @@ Page {
     readonly property string style: p.get("cursor", "style", "dot")
     readonly property string colour: p.get("cursor", "colour", "ink")
     readonly property int size: p.get("cursor", "size", 24)
+    // Bibata is a separate package; its tile only works once it's installed
+    readonly property bool bibata: bibataCheck.loaded
+    FileView { id: bibataCheck; path: "/usr/share/icons/Bibata-Modern-Classic/index.theme"; printErrors: false; watchChanges: true; onFileChanged: reload() }
 
     function pick(name, value) {
         p.set("cursor", name, value, false)   // no Hyprland reload needed
@@ -54,6 +58,19 @@ Page {
                 style: Text.Outline; styleColor: Theme.Shizuku.bg
                 font.family: Theme.Fonts.mono
                 font.pixelSize: 40
+            }
+        }
+        StyleTile {
+            id_: "bibata"; name: "Bibata"; hint: page.bibata ? "Bibata's rounded shapes in your palette" : "Install: yay -S bibata-cursor-theme-bin"
+            usable: page.bibata
+            Text {
+                anchors.centerIn: parent
+                text: "\u{F01BF}"
+                color: Theme.Shizuku.peach
+                style: Text.Outline; styleColor: Theme.Shizuku.bg
+                font.family: Theme.Fonts.mono
+                font.pixelSize: 40
+                opacity: page.bibata ? 1 : 0.35
             }
         }
         StyleTile {
@@ -98,8 +115,6 @@ Page {
         TryZone { label: "Busy"; glyph: "\u{F051F}"; shape: Qt.BusyCursor }
     }
 
-    Chip { text: "Reset to the dot"; onTapped: { page.p.reset("cursor"); rebuild.restart() } }
-
     // ── pieces ──
     component StyleTile: Rectangle {
         id: tile
@@ -107,6 +122,7 @@ Page {
         property string name: ""
         property string hint: ""
         default property alias preview: art.data
+        property bool usable: true
         readonly property bool chosen: page.style === id_
         Layout.fillWidth: true
         implicitHeight: 150
@@ -123,7 +139,7 @@ Page {
             Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: tile.name; color: tile.chosen ? Theme.Shizuku.peach : Theme.Shizuku.fg; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeMd; font.weight: Font.Bold }
             Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: tile.hint; color: Theme.Shizuku.fgDim; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeSm - 1; wrapMode: Text.WordWrap }
         }
-        MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.pick("style", tile.id_) }
+        MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: tile.usable ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: if (tile.usable) page.pick("style", tile.id_) }
     }
 
     component TryZone: Rectangle {

@@ -652,15 +652,18 @@ def apply_sddm(c):
 # actually reloads; ~/.cache/shizuku/cursor remembers the live one for login.
 CURSOR_SRC = Path("/usr/share/icons/Adwaita/cursors")
 CURSOR_SIZES = (24, 30, 36, 48)
+BIBATA_SRC = Path("/usr/share/icons/Bibata-Modern-Classic/cursors")   # yay -S bibata-cursor-theme-bin
+BIBATA_SIZES = (24, 28, 32, 40, 48)                                     # the sizes Bibata ships, up to 48
 CURSOR_FILE = CACHE / "cursor"
 
 
-def _xcursor_images(data):
+def _xcursor_images(data, sizes=None):
     import struct
+    sizes = sizes or CURSOR_SIZES
     _, _, n = struct.unpack_from("<III", data, 4)
     for i in range(n):
         typ, size, pos = struct.unpack_from("<III", data, 16 + i * 12)
-        if typ != 0xFFFD0002 or size not in CURSOR_SIZES:
+        if typ != 0xFFFD0002 or size not in sizes:
             continue
         _, _, _, _, w, h, xh, yh, delay = struct.unpack_from("<9I", data, pos)
         yield size, w, h, xh, yh, delay, data[pos + 36: pos + 36 + w * h * 4]
@@ -752,7 +755,7 @@ def cursor_prefs():
     except (OSError, ValueError):
         cur = {}
     style = cur.get("style", "dot")
-    return {"style": style if style in ("dot", "arrow", "adwaita") else "dot",
+    return {"style": style if style in ("dot", "arrow", "bibata", "adwaita") else "dot",
             "colour": cur.get("colour", "ink"),
             "size": int(cur.get("size", 24)) if str(cur.get("size", 24)).isdigit() else 24}
 
@@ -786,6 +789,9 @@ def apply_cursor(c):
         run("gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", "Adwaita")
         run("gsettings", "set", "org.gnome.desktop.interface", "cursor-size", csize)
         return
+    # Bibata's rounded shapes when picked (and installed), else Adwaita's
+    bibata = prefs["style"] == "bibata" and BIBATA_SRC.is_dir()
+    src, sizes = (BIBATA_SRC, BIBATA_SIZES) if bibata else (CURSOR_SRC, CURSOR_SIZES)
     rgb = lambda hx: tuple(int(hx[i:i + 2], 16) for i in (1, 3, 5))
     body, edge = rgb(c["fg"]), rgb(c["bg"])
     cache = {}
@@ -805,9 +811,11 @@ def apply_cursor(c):
     name = "Shizuku-b" if old == "Shizuku-a" else "Shizuku-a"
     root = HOME / ".local" / "share" / "icons" / name
     out = root / "cursors"
+    if out.exists():
+        shutil.rmtree(out)        # start clean: no shapes left over from the last style
     out.mkdir(parents=True, exist_ok=True)
-    (root / "index.theme").write_text(f"[Icon Theme]\nName={name}\nComment=Adwaita repainted from the Shizuku palette\nInherits=Adwaita\n")
-    for f in CURSOR_SRC.iterdir():
+    (root / "index.theme").write_text(f"[Icon Theme]\nName={name}\nComment={'Bibata' if bibata else 'Adwaita'} repainted from the Shizuku palette\nInherits=Adwaita\n")
+    for f in src.iterdir():
         dst = out / f.name
         if f.is_symlink():
             if dst.is_symlink() or dst.exists():
@@ -815,7 +823,7 @@ def apply_cursor(c):
             dst.symlink_to(os.readlink(f))
             continue
         imgs = []
-        for size, w, h, xh, yh, delay, px in _xcursor_images(f.read_bytes()):
+        for size, w, h, xh, yh, delay, px in _xcursor_images(f.read_bytes(), sizes):
             a = array.array("I", px)
             for i, p in enumerate(a):
                 q = cache.get(p)
