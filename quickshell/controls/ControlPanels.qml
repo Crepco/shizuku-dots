@@ -27,7 +27,7 @@ Scope {
     }
 
     LazyLoader {
-        active: Theme.Controls.open === "power" && !Theme.Rice.sora
+        active: Theme.Controls.open === "power" && Theme.Rice.shizuku
         PanelWindow {
             screen: Quickshell.screens.find(s => s.name === Theme.Controls.screen) ?? Quickshell.screens[0]
             anchors { top: true; left: true; right: true; bottom: true }

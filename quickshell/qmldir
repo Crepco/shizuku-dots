@@ -18,3 +18,4 @@ singleton Shots 1.0 Shots.qml
 singleton Timers 1.0 Timers.qml
 singleton Layouts 1.0 Layouts.qml
 singleton Rice 1.0 Rice.qml
+singleton Todo 1.0 Todo.qml

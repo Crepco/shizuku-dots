@@ -56,6 +56,7 @@ Singleton {
     function addText(text) { const p = parse(text); if (p) add(p.ms, p.label); return p !== null }
     function remove(id) { _set(list.filter(t => t.id !== id)) }
     function snooze(mins) { const r = ringing; hush(); if (r) add(mins * 60000, r.label) }
+    function call(t) { ringing = t; ring.count = 0; ring.restart(); quiet.restart() }      // Todo.qml rings here too
     function hush() { ringing = null; ring.stop(); quiet.stop() }
 
     function _set(l) { list = l.sort((a, b) => a.end - b.end); store.setText(JSON.stringify(list)) }
@@ -69,9 +70,8 @@ Singleton {
             if (!done.length) return
             root._set(root.list.filter(t => t.end > root.now))
             const t = done[done.length - 1]
-            root.ringing = t
             Theme.Notifs.note("Timer", t.label || "Time's up", root.describe(t.total) + " are over", "\u{F0020}")
-            ring.count = 0; ring.restart(); quiet.restart()
+            root.call(t)
         }
     }
     // three soft rings, then only the island keeps asking; it gives up after two minutes

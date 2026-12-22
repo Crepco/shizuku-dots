@@ -9,7 +9,7 @@ Item {
     implicitHeight: 96
     property var list: []
     property string current: "soft"
-    readonly property var names: ({ soft: "Soft", deep: "Deep", rich: "Rich", mono: "Mono", duo: "Duo", second: "Swapped", tonal: "Tonal" })
+    readonly property var names: ({ soft: "Soft", deep: "Deep", rich: "Rich", mono: "Mono", duo: "Duo", second: "Swapped", tonal: "Tonal", earthy: "Earthy" })
     readonly property real lean: Theme.Shizuku.lean * 70
     readonly property real step: (width - lean + 6) / Math.max(1, list.length)
 
@@ -34,20 +34,20 @@ Item {
             x: index * root.step
             width: root.step + root.lean - 6; height: root.height
             Theme.Slab {
-                width: parent.width; height: 70; radius: Theme.Rice.sora ? 12 : 8
+                width: parent.width; height: 70; radius: !Theme.Rice.shizuku ? 12 : 8
                 color: tile.c.bg
                 line: tile.on ? Theme.Shizuku.peach : Theme.Shizuku.alpha(Theme.Shizuku.fg, ma.containsMouse ? 0.4 : 0.14)
                 lineWidth: tile.on ? 3 : 1
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 14; spacing: Theme.Rice.sora ? 4 : -3
+                y: 14; spacing: !Theme.Rice.shizuku ? 4 : -3
                 Repeater {
                     model: ["peach", "cream", "slateBlue"]
                     Theme.Slab {
                         required property string modelData
                         required property int index
-                        width: Theme.Rice.sora ? 16 : index ? 27 : 42; height: 42; radius: 4
+                        width: !Theme.Rice.shizuku ? 16 : index ? 27 : 42; height: 42; radius: 4
                         color: tile.c[modelData]
                     }
                 }

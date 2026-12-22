@@ -8,7 +8,7 @@ import "answers.js" as Answers
 
 // What the launcher knows: apps, windows, files, emoji, sums, timers and actions
 // for whatever was typed, without drawing any of it. LauncherView.qml (Shizuku)
-// and sora/Launch.qml (Sora) are the two faces.
+// draws it as it is; Palette.qml adds the shell's own commands for the other rices.
 Item {
     id: root
 
@@ -23,6 +23,8 @@ Item {
     property Item field: null            // the text box, set by whoever draws it
     property bool palette: false         // `>` lists the shell's own commands first (commands() below)
     function commands(q) { return [] }
+    property bool mixFiles: false        // a few files among everything else
+    function extras(raw) { return [] }   // what a rice adds of its own, just above the web
     function setTab(t) { tab = (t + tabs.length) % tabs.length; if (field) field.text = ""; refresh(); field?.forceActiveFocus() }
 
     property string query: ""
@@ -36,6 +38,7 @@ Item {
         if (tab === 2) { findFiles(); return }
         items = tab === 1 ? windows(query.trim().toLowerCase()) : tab >= 3 ? symbols(query.trim().toLowerCase()) : build(query)
         activeIndex = 0
+        if (mixFiles && tab === 0 && query.trim().length > 2 && !/^[>+=]/.test(query.trim())) fileWait.restart()
     }
     Component.onCompleted: refresh()
 
@@ -64,15 +67,22 @@ Item {
             want.trim().replace(/[\\*?\[\]]/g, "?").replace(/\s+/g, "*")]
         stdout: StdioCollector {
             onStreamFinished: {
-                if (root.tab !== 2 || finder.want !== root.query) return
+                const mixed = root.mixFiles && root.tab === 0
+                if ((root.tab !== 2 && !mixed) || finder.want !== root.query) return
                 const home = Quickshell.env("HOME")
-                root.items = text.split("\n").filter(l => l).map(l => {
+                const found = text.split("\n").filter(l => l).slice(0, mixed ? 4 : 60).map(l => {
                     const p = l.split("\t"), path = p.slice(3).join("\t"), i = path.lastIndexOf("/"), dir = path.slice(0, i), name = path.slice(i + 1)
                     const pic = p[1] === "f" && /\.(png|jpe?g|gif|bmp|svg)$/i.test(name)
                     return { kind: "file", name: name, path: path, dir: dir, pic: pic, glyph: Answers.fileGlyph(name, p[1] === "d"),
                              sub: (dir === home ? "Home" : dir.replace(home + "/", "")) + (p[1] === "d" ? "" : ", " + Answers.size(Number(p[2]))) + ", " + Answers.ago(Number(p[0]) * 1000),
                              run: () => Quickshell.execDetached(["xdg-open", path]) }
                 })
+                if (mixed) {      // after the apps and windows, before the shell's own offers
+                    const rest = root.items.filter(i => i.kind !== "file"), cut = rest.findIndex(i => i.kind === "own" || i.kind === "web")
+                    if (found.length) root.items = rest.slice(0, cut).concat(found, rest.slice(cut))
+                    return
+                }
+                root.items = found
                 root.activeIndex = 0
             }
         }
@@ -197,10 +207,11 @@ Item {
         for (const a of actions) {
             const s = score(a.name, a.words, q)
             // just under an app that matches equally well; loose letter matches would only be noise
-            if (s >= 0 && s < 4) found.push({ s: s + 0.5, c: 0, n: a.name, item: { kind: "action", name: a.name, sub: "Shizuku", glyph: a.glyph, run: a.run } })
+            if (s >= 0 && s < 4) found.push({ s: s + 0.5, c: 0, n: a.name, item: { kind: "action", name: a.name, sub: Theme.Rice.name, glyph: a.glyph, run: a.run } })
         }
         found.sort((a, b) => a.s - b.s || b.c - a.c || byName(a.n, b.n))
         for (const f of found) out.push(f.item)
+        for (const e of extras(raw)) out.push(e)
         out.push({ kind: "web", name: "Search the web for “" + raw + "”", sub: "Opens in your browser", glyph: "\u{F059F}",
                    run: () => Quickshell.execDetached(["xdg-open", "https://www.google.com/search?q=" + encodeURIComponent(raw)]) })
         return out

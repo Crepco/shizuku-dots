@@ -31,7 +31,7 @@ Singleton {
         : muted || value === 0 ? "󰝟" : value < 34 ? "󰕿" : value < 67 ? "󰖀" : "󰕾"
 
     // focus mode hides the bar and a fullscreen window covers it
-    readonly property bool inIsland: (Theme.Rice.sora || Theme.Prefs.get("shell", "liveIsland", true))
+    readonly property bool inIsland: (!Theme.Rice.shizuku || Theme.Prefs.get("shell", "liveIsland", true))
         && !Theme.Controls.focus
         && !(Hyprland.focusedMonitor?.activeWorkspace?.hasFullscreen ?? false)
 

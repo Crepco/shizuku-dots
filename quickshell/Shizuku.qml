@@ -68,11 +68,11 @@ Singleton {
     Behavior on rose       { ColorAnimation { duration: 600; easing.type: Easing.InOutQuad } }
 
     // Shape tokens
-    readonly property real lean: Theme.Rice.sora ? 0 : 0.32      // the cut, see cut.js; the Sora rice stands upright
+    readonly property real lean: Theme.Rice.shizuku ? 0.32 : 0      // the cut, see cut.js; the other rices stand upright
     readonly property real cut: lean / 0.32      // 1, or 0 when upright: scales the smaller slants
     readonly property int radiusSm: Theme.Rice.sora ? 10 : 8
-    readonly property int radiusMd: Theme.Rice.sora ? 16 : 12
-    readonly property int radiusLg: Theme.Rice.sora ? 20 : 18
+    readonly property int radiusMd: Theme.Rice.sora ? 16 : Theme.Rice.tsukue ? 10 : 12
+    readonly property int radiusLg: Theme.Rice.sora ? 20 : Theme.Rice.tsukue ? 14 : 18
     readonly property int radiusXl: 24
 
     function alpha(color, a) { return Qt.rgba(color.r, color.g, color.b, a); }

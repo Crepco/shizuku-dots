@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell.Widgets
 import "../" as Theme
 import QtQuick.Shapes
-import "outline.js" as Outline
+import "../sora/outline.js" as Outline
 
 // A rice in miniature: its own wallpaper and colours, with the bones of its bar and
 // panels drawn on top. For the chooser.
@@ -10,8 +10,7 @@ ClippingRectangle {
     id: root
     property string rice: "shizuku"
     property var look: ({})
-    readonly property var c: look.colors ?? (rice === "sora" ? { bg: "#0d1a22", surfaceAlt: "#142530", surface: "#1e333f", fg: "#dbe9f0", peach: "#8fc6dc", cream: "#e8a893", slateBlue: "#9db2d8" }
-                                                             : { bg: "#20202f", surfaceAlt: "#2a2a3c", surface: "#363849", fg: "#e9cdb0", peach: "#e2aaa1", cream: "#e9cdb0", slateBlue: "#7a8ca8" })
+    readonly property var c: look.colors ?? Theme.Rice.firstLook[rice].colors
     readonly property real k: width / 640
     color: c.bg
     Image { anchors.fill: parent; source: root.look.still ? "file://" + root.look.still : ""; sourceSize.width: 1280; fillMode: Image.PreserveAspectCrop; asynchronous: true }
@@ -72,5 +71,34 @@ ClippingRectangle {
             Rectangle { width: 78 * root.k; height: 98 * root.k; radius: 8 * root.k; color: root.c.surfaceAlt; Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 10 * root.k; width: 46 * root.k; height: width; radius: width / 2; color: root.c.cream } Bar_ { anchors.horizontalCenter: parent.horizontalCenter; y: 68 * root.k; width: 44 * root.k; height: 5 * root.k } Bar_ { anchors.horizontalCenter: parent.horizontalCenter; y: 79 * root.k; width: 28 * root.k; height: 4 * root.k; opacity: 0.5 } }
         }
         Row { x: parent.width - 37 * root.k; y: 138 * root.k; spacing: 5 * root.k; Repeater { model: 2; Rectangle { required property int index; width: 13 * root.k; height: 114 * root.k; radius: 5 * root.k; color: root.c.surface; Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: (index ? 50 : 76) * root.k; radius: 5 * root.k; color: index ? root.c.cream : root.c.peach } } } }
+    }
+
+    // ── the strip of icons, and two windows beside it ──
+    Loader {
+        active: root.rice === "tsukue"
+        sourceComponent: Item {
+            id: desk
+            width: 640; height: 360
+            scale: root.k; transformOrigin: Item.TopLeft
+            readonly property var c: root.c
+            component Line: Rectangle { height: 4; radius: 2; color: desk.c.fg; opacity: 0.4 }
+            Rectangle {
+                x: 6; y: 6; width: 390; height: 348; radius: 6; color: Theme.Shizuku.alpha(Qt.color(desk.c.bg), 0.95); border.width: 1; border.color: desk.c.peach
+                Repeater { model: 15; Line { required property int index; x: 16 + [0, 0, 14, 14, 28, 28, 14, 0, 0, 14, 28, 28, 14, 14, 0][index]; y: 18 + index * 21; width: [90, 120, 150, 84, 176, 110, 60, 0, 104, 190, 130, 156, 40, 96, 30][index]; opacity: 0.55; color: [desk.c.peach, desk.c.cream, desk.c.fg, desk.c.slateBlue][index * 7 % 4] } }
+            }
+            Rectangle {
+                x: 402; y: 6; width: 208; height: 348; radius: 6; color: Theme.Shizuku.alpha(Qt.color(desk.c.bg), 0.95)
+                Repeater { model: 6; Line { required property int index; x: 12; y: 18 + index * 21; width: [70, 110, 96, 120, 60, 24][index] } }
+            }
+            Rectangle {
+                x: 616; width: 24; height: 360; color: Theme.Shizuku.alpha(Qt.color(desk.c.surfaceAlt), 0.93)
+                Line { x: 7; y: 12; width: 10; opacity: 0.9 }
+                Line { x: 7; y: 19; width: 10 }
+                Rectangle { x: 3; y: 78; width: 18; height: 18; radius: 5; color: desk.c.surface }
+                Repeater { model: 5; Rectangle { required property int index; x: 7.5; y: 44.5 + index * 19; width: 9; height: 9; radius: 3; color: [desk.c.cream, desk.c.slateBlue, desk.c.peach, desk.c.cream, desk.c.fg][index] } }
+                Rectangle { x: 4; y: 262; width: 16; height: 16; radius: 8; color: desk.c.cream; Rectangle { anchors.centerIn: parent; width: 5; height: 5; radius: 2.5; color: desk.c.bg } }
+                Repeater { model: 4; Rectangle { required property int index; x: 7.5; y: 290 + index * 17; width: 9; height: 9; radius: 3; color: desk.c.fg; opacity: 0.6 } }
+            }
+        }
     }
 }

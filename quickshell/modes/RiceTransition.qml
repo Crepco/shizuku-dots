@@ -1,5 +1,5 @@
 // Changing rices. Each screen is frozen (a grim snapshot laid over everything) and
-// at once shrinks into a card on the other rice's colour. That rice is dressed
+// at once shrinks into a card on the next rice's colour. That rice is dressed
 // behind it, then the card is put away to one side and the colour clears.
 import QtQuick
 import QtQuick.Effects
@@ -19,13 +19,13 @@ Scope {
     property int stamp: 0
     property bool covering: false
     property bool leaving: false
-    property int dir_: 1                   // Sora comes from the right, Shizuku from the left
+    property int dir_: 1                   // Shizuku comes from the left, the others from the right
 
     Connections {
         target: Theme.Rice
         function onRequested(id) {
             root.target = id
-            root.dir_ = id === "sora" ? -1 : 1
+            root.dir_ = id === "shizuku" ? 1 : -1
             root.stamp++
             shut.restart()
         }
@@ -38,7 +38,7 @@ Scope {
         onExited: code => {
             if (code !== 0) { Theme.Rice.wear(root.target); Theme.Rice.busy = false; return }
             root.leaving = false
-            root.backdrop = Theme.Rice.look(root.target).colors?.bg ?? "#0d1a22"
+            root.backdrop = Theme.Rice.look(root.target).colors.bg
             root.shown = 0
             root.covering = true
             bail.restart()

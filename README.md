@@ -12,16 +12,23 @@
 
 <p align="center"><img src="screenshots/hover.png" alt="Hover card" width="480"></p>
 
-## Two rices
+## Three rices
 
-`Super+D` chooses between them, `Super+Shift+D` swaps straight over. Each remembers its own wallpaper, light or dark and colour flavour, and only the one in use is loaded.
+`Super+D` chooses between them, `Super+Shift+D` goes to the next one. Each remembers its own wallpaper, light or dark and colour flavour, and only the one in use is loaded.
 
 - **Shizuku**: three islands along the top, slanted cuts, a desktop clock. Everything below describes this one.
 - **Sora**: a frame around the whole screen with a bar down the left side. Panels are not windows; the frame's own edge moves in to make them. The look is inspired by [Caelestia](https://github.com/caelestia-dots/shell); the code is written from scratch.
+- **Tsukue** (机, a desk): a thin strip of icons on the right that opens into a column when the pointer rests on it. Time, search, open windows by name, today's list, music and every control live in it.
 
 ![Sora](screenshots/sora.jpg)
 
-In Sora: rest the pointer on the top edge for the dashboard, or on an icon in the bar for its panel (the window title shows a live preview). Scroll the right edge for volume (upper half) and brightness (lower half), and click it for the side sheet. In the launcher `>` lists commands, `>wallpaper` and `>colours` choose those, and `:` finds an emoji. All other shortcuts are the same in both.
+In Sora: rest the pointer on the top edge for the dashboard, or on an icon in the bar for its panel (the window title shows a live preview). Scroll the right edge for volume (upper half) and brightness (lower half), and click it for the side sheet. In the launcher `>` lists commands, `>wallpaper` and `>colours` choose those, and `:` finds an emoji. All other shortcuts are the same in every rice.
+
+| Tsukue at rest | Open, under the pointer |
+| --- | --- |
+| ![Tsukue](screenshots/tsukue.jpg) | ![Tsukue, open](screenshots/tsukue-open.jpg) |
+
+In Tsukue: rest the pointer on the strip and it opens over the windows; on the Wi-Fi, sound, battery or bell icon it opens with that page. `Super+C` keeps the column open, and windows make room for it. Click a window's name to go there, drag it onto another to move it to that workspace, middle-click to close it. Search shows its results in the column and also looks through your files and today's list; `+ milk` adds to that list. `Super+Shift+T` writes on it directly: `call the bank 11:30` rings at 11:30. Scroll the speaker for volume, right-click it to mute. Messages wait in the column, with a reply line for apps that take answers.
 
 ## Features
 
@@ -31,7 +38,7 @@ In Sora: rest the pointer on the top edge for the dashboard, or on an icon in th
 - **Dynamic island bar**: hover the clock for now playing, a visualiser, skip and volume; click for the dashboard, media, performance and controls
 - **Live island**: while music plays the clock island shows the spinning record, title and live bars; volume, brightness and the charger appear in it too
 - **Desktop clock**: an empty workspace shows a large clock, the weather, the lyric being sung and a visualiser on the wallpaper (Settings → Desktop: five clocks, and rain, snow, petals or fireflies in the air; by default the air follows the real weather)
-- **Colour flavours**: the wallpaper's palette worn seven ways (soft, deep, rich, mono, duo, swapped, tonal) in Settings → Appearance
+- **Colour flavours**: the wallpaper's palette worn eight ways (soft, deep, rich, mono, duo, swapped, tonal, earthy) in Settings → Appearance
 - **Now playing, full screen** (`Super+Y`): the cover cut on a slant, the record half out of it and the lyrics running down the slope; `Space`, `←` `→`, `N`, `P`, `Esc`
 - **Dashboard**: clock, a living sky and the record in three slanted panes with the week underneath; its own **weather** page with the next 24 hours as a curve and the week below
 - **Inbox and timers** (`Super+A`, or the bell): notifications by app, and timers you write as `10m tea` or `5:30pm call mom`; the next one counts down in the island
@@ -57,7 +64,9 @@ In Sora: rest the pointer on the top edge for the dashboard, or on an icon in th
 | Key | Action |
 | --- | --- |
 | `Super` + `R` | App launcher |
-| `Super` + `D` | Choose a rice (`Shift`: swap to the other one) |
+| `Super` + `D` | Choose a rice (`Shift`: the next one) |
+| `Super` + `C` | Keep the column open, or fold it to the strip (Tsukue) |
+| `Super` + `Shift` + `T` | Add something to today's list (Tsukue) |
 | `Super` + `I` | Settings (lists every shortcut) |
 | `Super` + `Shift` + `W` | Wallpaper picker |
 | `Super` + `V` | Clipboard history |
@@ -129,5 +138,5 @@ If it ever fails to appear, press `Ctrl` + `Alt` + `F3`, log in, and run `sudo s
 - Clipboard history keeps the last 200 copies on disk. Use *Clear all* after copying anything secret.
 - Quick notes save by themselves as you type. Each one is a Markdown file in `~/Documents/Notes`: Ctrl+N new, Ctrl+↑/↓ switch, Esc close. Deleting a note moves it to the Trash.
 - Focus mode (Super+Z or the Focus tile) ends by itself with a "take a break" notification; hover the timer at the top and click to end early. Other lengths: `qs ipc call focus start 50`.
-- From a script: `qs ipc call rice set sora`, `qs ipc call desk face Words`, `qs ipc call desk mood petals`, `qs ipc call layout set scrolling`, `qs ipc call timers add "10m tea"`.
+- From a script: `qs ipc call rice set sora`, `qs ipc call desk face Words`, `qs ipc call desk mood petals`, `qs ipc call layout set scrolling`, `qs ipc call timers add "10m tea"`, `qs ipc call today add "call the bank 11:30"`.
 - `lyrics` in a terminal shows synced lyrics for whatever is playing, one big word at a time with the whole line underneath: +/- make the word bigger or smaller (remembered), ←/→ nudge the timing, q quits. They come from a `.lrc` file next to local music, else [lrclib.net](https://lrclib.net) (the artist, title, album and length of the song are sent there), and are cached in `~/.cache/shizuku/lyrics`.

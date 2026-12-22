@@ -17,7 +17,7 @@ LazyLoader {
         id: win
         screen: Quickshell.screens.find(s => s.name === Theme.Shots.monitor) ?? Quickshell.screens[0]
         anchors { bottom: true; right: true }
-        exclusionMode: ExclusionMode.Ignore
+        exclusionMode: Theme.Rice.tsukue ? ExclusionMode.Normal : ExclusionMode.Ignore      // beside the column, not on it
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "quickshell-print"
         color: "transparent"

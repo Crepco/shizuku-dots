@@ -18,7 +18,7 @@ Scope {
 
     // the Sora rice has its strip in the launcher
     function toggle() {
-        if (!Theme.Rice.sora) { open ? close() : show(); return }
+        if (Theme.Rice.shizuku) { open ? close() : show(); return }
         if (Theme.Controls.open === "launcher") { Theme.Controls.close(); return }
         Theme.Controls.launchText = ">wallpaper "
         Theme.Controls.show("launcher")

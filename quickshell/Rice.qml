@@ -10,23 +10,33 @@ import "." as Theme
 // shared, and only the rice in use is loaded.
 //   shizuku  three islands along the top, slanted cuts
 //   sora     a frame around the screen, a bar down the side, panels that grow out of the frame
-// modes/RiceTransition.qml plays the change; sora/RicePicker.qml is the chooser (Super+D).
+//   tsukue   a desk: a strip of icons on the right that opens into a column with everything in it
+// modes/RiceTransition.qml plays the change; modes/RicePicker.qml is the chooser (Super+D).
 Singleton {
     id: root
     readonly property var all: [
         { id: "shizuku", name: "Shizuku", line: "Three islands and slanted cuts" },
-        { id: "sora",    name: "Sora",    line: "A frame that opens into panels" }
+        { id: "sora",    name: "Sora",    line: "A frame that opens into panels" },
+        { id: "tsukue",  name: "Tsukue",  line: "A strip of icons that opens into a desk" }
     ]
-    readonly property string current: Theme.Prefs.get("shell", "rice", "shizuku") === "sora" ? "sora" : "shizuku"
+    readonly property string current: { const r = Theme.Prefs.get("shell", "rice", "shizuku"); return all.some(x => x.id === r) ? r : "shizuku" }
+    readonly property bool shizuku: current === "shizuku"
     readonly property bool sora: current === "sora"
-    readonly property string other: sora ? "shizuku" : "sora"
+    readonly property bool tsukue: current === "tsukue"
+    readonly property int at: all.findIndex(r => r.id === current)
+    readonly property string name: all[at].name
+    readonly property string next: all[(at + 1) % all.length].id
 
     readonly property string wallDir: Quickshell.env("HOME") + "/Pictures/wallpapers/"
     readonly property var firstLook: ({
-        shizuku: { wallpaper: Theme.Shizuku.wallpaper, still: Theme.Shizuku.wallStill, mode: "dark", flavour: "soft" },
-        sora:    { wallpaper: wallDir + "coral-cloud-stairs.png", still: wallDir + "coral-cloud-stairs.png", mode: "dark", flavour: "tonal" }
+        shizuku: { wallpaper: Theme.Shizuku.wallpaper, still: Theme.Shizuku.wallStill, mode: "dark", flavour: "soft",
+                   colors: { bg: "#20202f", surfaceAlt: "#2a2a3c", surface: "#363849", fg: "#e9cdb0", peach: "#e2aaa1", cream: "#e9cdb0", slateBlue: "#7a8ca8" } },
+        sora:    { wallpaper: wallDir + "coral-cloud-stairs.png", still: wallDir + "coral-cloud-stairs.png", mode: "dark", flavour: "tonal",
+                   colors: { bg: "#0d1a22", surfaceAlt: "#142530", surface: "#1e333f", fg: "#dbe9f0", peach: "#8fc6dc", cream: "#e8a893", slateBlue: "#9db2d8" } },
+        tsukue:  { wallpaper: wallDir + "snowfall-in-forest.mp4", still: Quickshell.shellDir + "/assets/tsukue.jpg", mode: "dark", flavour: "earthy",
+                   colors: { bg: "#111919", surfaceAlt: "#172322", surface: "#223130", fg: "#dce8e7", peach: "#a1c9a8", cream: "#d9be89", slateBlue: "#8eb4bf" } }
     })
-    // what a rice looks like: live for the one in use, remembered for the other
+    // what a rice looks like: live for the one in use, remembered for the others
     function look(id) {
         if (id === current) return snapshot()
         return Object.assign({}, firstLook[id], Theme.Prefs.get("rices", id, {}))
@@ -58,11 +68,11 @@ Singleton {
         Theme.Shizuku.dress(next.wallpaper, next.mode, next.flavour)
     }
 
-    // qs ipc call rice picker | toggle | set sora | current
+    // qs ipc call rice picker | toggle (the next one round) | set sora | current
     IpcHandler {
         target: "rice"
         function picker(): void { root.picking = !root.picking }
-        function toggle(): void { root.set(root.other) }
+        function toggle(): void { root.set(root.next) }
         function set(name: string): string {
             if (!root.all.some(r => r.id === name)) return "one of: " + root.all.map(r => r.id).join(", ")
             root.set(name); return name

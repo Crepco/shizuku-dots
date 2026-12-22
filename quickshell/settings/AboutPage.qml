@@ -54,10 +54,10 @@ ColumnLayout {
                 GradientStop { position: 1.0; color: "transparent" }
             }
         }
-        // 雫, big and soft behind the wordmark
+        // 雫 or 机, big and soft behind the wordmark
         Text {
             x: 200; y: -26
-            text: "雫"
+            text: Theme.Rice.tsukue ? "机" : "雫"
             color: Theme.Shizuku.peach
             opacity: 0.16
             font.family: "Noto Sans CJK JP"
@@ -67,7 +67,7 @@ ColumnLayout {
         Column {
             anchors { left: parent.left; leftMargin: 28; verticalCenter: parent.verticalCenter }
             spacing: 2
-            Text { text: Theme.Rice.sora ? "Sora" : "Shizuku"; color: Theme.Shizuku.fg; font.family: Theme.Fonts.family; font.pixelSize: 46; font.weight: Font.Black; font.letterSpacing: -0.8 }
+            Text { text: Theme.Rice.name; color: Theme.Shizuku.fg; font.family: Theme.Fonts.family; font.pixelSize: 46; font.weight: Font.Black; font.letterSpacing: -0.8 }
             Row {
                 spacing: 4
                 Repeater {
@@ -80,7 +80,7 @@ ColumnLayout {
                 }
             }
             Item { width: 1; height: 6 }
-            Text { text: (Theme.Rice.sora ? "空 · the sky." : "雫 · a droplet.") + " Arch + Hyprland, drawn in Quickshell,"; color: Theme.Shizuku.fgDim; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeSm + 1 }
+            Text { text: ({ sora: "空 · the sky.", tsukue: "机 · a desk." }[Theme.Rice.current] ?? "雫 · a droplet.") + " Arch + Hyprland, drawn in Quickshell,"; color: Theme.Shizuku.fgDim; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeSm + 1 }
             Text { text: "coloured by whatever wallpaper you pick."; color: Theme.Shizuku.fgDim; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeSm + 1 }
         }
         // palette chips on the right edge

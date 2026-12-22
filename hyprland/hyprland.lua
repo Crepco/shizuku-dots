@@ -276,7 +276,11 @@ bind(key("R"), hl.dsp.exec_cmd(menu), "Shell: App launcher")
 bind(key("I"), hl.dsp.exec_cmd("qs ipc call settings toggle"), "Shell: Settings")
 bind(key("SHIFT + W"), hl.dsp.exec_cmd("qs ipc call wallpaper toggle"), "Shell: Wallpaper picker")
 bind(key("D"), hl.dsp.exec_cmd("qs ipc call rice picker"), "Shell: Choose a rice")
-bind(key("SHIFT + D"), hl.dsp.exec_cmd("qs ipc call rice toggle"), "Shell: Swap to the other rice")
+bind(key("SHIFT + D"), hl.dsp.exec_cmd("qs ipc call rice toggle"), "Shell: Swap to the next rice")
+if pref("shell", "rice", "shizuku") == "tsukue" then
+	bind(key("C"), hl.dsp.exec_cmd("qs ipc call column fold"), "Shell: Keep the column open, or fold it")
+	bind(key("SHIFT + T"), hl.dsp.exec_cmd("qs ipc call column add"), "Shell: Add something to today")
+end
 bind(key("V"), hl.dsp.exec_cmd("qs ipc call clipboard toggle"), "Shell: Clipboard history")
 bind(key("N"), hl.dsp.exec_cmd("qs ipc call notes toggle"), "Shell: Quick notes")
 bind(key("Z"), hl.dsp.exec_cmd("qs ipc call focus toggle"), "Shell: Focus mode (25 min)")
@@ -457,8 +461,14 @@ hl.layer_rule({
 -- the Sora rice draws its own movement, and its frame never slides in
 hl.layer_rule({
 	name = "quickshell-sora-noanim",
-	match = { namespace = "^quickshell-(sora|rice)$" },
+	match = { namespace = "^quickshell-(sora|desk|rice)$" },
 	no_anim = true,
+})
+hl.layer_rule({
+	name = "quickshell-desk-blur",
+	match = { namespace = "quickshell-desk" },
+	blur = true,
+	ignore_alpha = 0.3,
 })
 hl.layer_rule({
 	name = "quickshell-ricepicker-blur",
@@ -526,13 +536,34 @@ if sora then
 	animation({ leaf = "specialWorkspace", enabled = true, speed = 4, bezier = "emphasized", style = "slidefade 14%" })
 end
 
+-- The Tsukue rice: windows sit beside a column that lists them from top to bottom, so
+-- workspaces move up and down with it. Small corners, one thin line, hardly a shadow.
+local tsukue = pref("shell", "rice", "shizuku") == "tsukue"
+if tsukue then
+	hl.config({
+		general = { gaps_in = 4, gaps_out = 8, border_size = 1 },
+		decoration = {
+			rounding = 10,
+			rounding_power = 2,
+			inactive_opacity = 0.97,
+			shadow = { range = 14, offset = { 0, 3 }, color = 0x40000000, color_inactive = 0x24000000 },
+		},
+	})
+	animation({ leaf = "borderangle", enabled = false, speed = 60, bezier = "linear" })
+	animation({ leaf = "windows", enabled = true, speed = 3, bezier = "emphasized" })
+	animation({ leaf = "windowsIn", enabled = true, speed = 3, bezier = "emphasized", style = "popin 95%" })
+	animation({ leaf = "windowsOut", enabled = true, speed = 1.8, bezier = "menuOut", style = "popin 96%" })
+	animation({ leaf = "workspaces", enabled = true, speed = 3.2, bezier = "emphasized", style = "slidefadevert 10%" })
+	animation({ leaf = "specialWorkspace", enabled = true, speed = 3.2, bezier = "emphasized", style = "slidefade 10%" })
+end
+
 -- Look and input chosen in Settings (nil entries leave the values above alone)
 local look, input = prefs.look or {}, prefs.input or {}
 local edge = look.gaps_out
 hl.config({
 	general = {
 		gaps_in = look.gaps_in,
-		gaps_out = edge and { top = sora and edge or math.floor(edge / 2), right = edge, bottom = edge, left = edge },
+		gaps_out = edge and { top = (sora or tsukue) and edge or math.floor(edge / 2), right = edge, bottom = edge, left = edge },
 		border_size = look.border_size,
 	},
 	decoration = {

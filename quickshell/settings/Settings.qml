@@ -40,7 +40,7 @@ Scope {
         { id: "displays",   name: "Displays",   icon: "\u{F0379}", group: "Power" },
         { id: "idle",       name: "Lock & sleep", icon: "\u{F04B2}", group: "Power" },
         { id: "about",      name: "About",      icon: "\u{F02FD}", group: "Power" }
-    ].filter(p => !(Theme.Rice.sora && p.id === "desktop"))      // Sora keeps its empty desktop empty
+    ].filter(p => !(!Theme.Rice.shizuku && p.id === "desktop"))      // only that one draws on the desktop
     readonly property var current: pages.find(p => p.id === page) ?? pages[0]
     readonly property real slant: Theme.Shizuku.lean     // same lean as the wallpaper picker
 
@@ -88,7 +88,7 @@ Scope {
                         ClippingRectangle {
                             anchors.fill: parent
                             color: "transparent"
-                            radius: Theme.Rice.sora ? 12 : 0
+                            radius: !Theme.Rice.shizuku ? 12 : 0
                             transform: Matrix4x4 {
                                 matrix: Qt.matrix4x4(1, -root.slant * 0.35, 0, root.slant * 0.35 * hero.height / 2,
                                                      0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
@@ -108,7 +108,7 @@ Scope {
                                     GradientStop { position: 1.0; color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.85) }
                                 }
                             }
-                            Rectangle { anchors.fill: parent; radius: Theme.Rice.sora ? 12 : 0; color: "transparent"; border.width: 1; border.color: Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.35) }
+                            Rectangle { anchors.fill: parent; radius: !Theme.Rice.shizuku ? 12 : 0; color: "transparent"; border.width: 1; border.color: Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.35) }
                         }
                     }
 
@@ -143,7 +143,7 @@ Scope {
                         y: hero.y + hero.height + 2
                         spacing: -2
                         Text {
-                            text: Theme.Rice.sora ? "Sora" : "Shizuku"
+                            text: Theme.Rice.name
                             color: Theme.Shizuku.fg
                             font.family: Theme.Fonts.family
                             font.pixelSize: 21
@@ -181,7 +181,7 @@ Scope {
                                 Behavior on y { NumberAnimation { duration: 280; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
                                 Rectangle {
                                     anchors.fill: parent
-                                    radius: Theme.Rice.sora ? 10 : 6
+                                    radius: !Theme.Rice.shizuku ? 10 : 6
                                     antialiasing: true
                                     color: Theme.Shizuku.peach
                                     transform: Matrix4x4 {
@@ -264,7 +264,7 @@ Scope {
                             Rectangle {
                                 required property string modelData
                                 width: 20; height: 12
-                                radius: Theme.Rice.sora ? 4 : 0
+                                radius: !Theme.Rice.shizuku ? 4 : 0
                                 color: Theme.Shizuku[modelData]
                                 border.width: modelData === "bg" ? 1 : 0
                                 border.color: Theme.Shizuku.borderMid

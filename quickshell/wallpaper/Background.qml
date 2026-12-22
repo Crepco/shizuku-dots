@@ -114,7 +114,7 @@ Variants {
         // clock, song and visualiser while the workspace is empty
         Loader {
             anchors.fill: parent
-            active: !Theme.Rice.sora        // Sora keeps the desktop bare; its frame dances instead (sora/Frame.qml)
+            active: Theme.Rice.shizuku      // the other two keep the desktop bare and dance along their own edges
             sourceComponent: Desk { screen: win.modelData; live: win.live }
         }
         // focus mode: the wallpaper steps back

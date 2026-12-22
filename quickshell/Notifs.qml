@@ -5,7 +5,7 @@ import Quickshell.Services.Notifications
 import "." as Theme
 
 // The notification server, and the history (survives popups being dismissed) read
-// by the inbox and the lock screen. Popups draw `live`: notif/PopupList.qml, sora/Toasts.qml.
+// by the inbox and the lock screen. Popups draw `live`: notif/PopupList.qml, sora/Toasts.qml, tsukue/Cards.qml.
 Singleton {
     id: root
     readonly property var live: server.trackedNotifications
@@ -18,6 +18,7 @@ Singleton {
         bodyImagesSupported: true
         imageSupported: true
         actionsSupported: true
+        inlineReplySupported: Theme.Rice.tsukue      // the only one with somewhere to type (tsukue/Cards.qml)
         persistenceSupported: true
         onNotification: (notif) => { notif.tracked = true; root.push(notif) }
     }

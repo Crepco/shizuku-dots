@@ -5,7 +5,7 @@ import Quickshell.Io
 import Quickshell.Widgets
 import "../" as Theme
 import "../controls"
-import "../sora" as Sora
+import "../modes" as Rices
 
 Page {
     id: page
@@ -120,8 +120,8 @@ Page {
             // the Sora rice has bones of its own
             Loader {
                 anchors.fill: parent
-                active: Theme.Rice.sora
-                sourceComponent: Sora.RiceMini { rice: "sora"; radius: 12; look: Theme.Rice.look("sora") }
+                active: !Theme.Rice.shizuku
+                sourceComponent: Rices.RiceMini { rice: Theme.Rice.current; radius: 12; look: Theme.Rice.look(Theme.Rice.current) }
             }
             Rectangle {
                 anchors { left: parent.left; leftMargin: Theme.Rice.sora ? 28 : 10; bottom: parent.bottom; bottomMargin: 10 }
@@ -192,7 +192,7 @@ Page {
     }
 
     Card {
-        visible: !Theme.Rice.sora
+        visible: Theme.Rice.shizuku
         icon: "\u{F075A}"
         title: "Live island"
         hint: "The song, volume and brightness appear inside the clock island"
@@ -208,7 +208,7 @@ Page {
     Card {
         icon: "\u{F0F5B}"
         title: "Tiny dancers"
-        hint: "In the " + (Theme.Rice.sora ? "side sheet" : "island") + ", launcher, overview, power menu and dashboard"
+        hint: "In the " + ({ sora: "side sheet", tsukue: "column" }[Theme.Rice.current] ?? "island") + ", launcher, overview, power menu and dashboard"
         Toggle { on: Theme.Crew.on; onFlipped: v => Theme.Prefs.set("shell", "dancers", v, false) }
     }
 

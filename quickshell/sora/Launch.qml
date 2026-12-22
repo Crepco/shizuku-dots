@@ -7,22 +7,16 @@ import "../" as Theme
 import "../launcher"
 
 // The launcher, rising from the bottom of the frame: the box at the foot, what it
-// found above. The thinking is launcher/Engine.qml, shared with the other rice.
+// found above. The thinking is launcher/Palette.qml, shared with the other rices.
 //   words        apps, windows, sums, timers, the web
 //   >            the shell's own commands; >wallpaper and >colours open right here
 //   / name, :    files, emoji
-Engine {
+Palette {
     id: root
     field: box
-    palette: true
-    readonly property string mode: /^>\s*wallpaper/i.test(query) ? "walls" : /^>\s*colou?rs/i.test(query) ? "tones" : tab >= 3 ? "grid" : "list"
-    readonly property string rest: query.replace(/^>\s*\w+\s?/, "").trim().toLowerCase()
     readonly property int rows: Math.min(8, items.length)
     implicitWidth: mode === "walls" ? 1080 : 560
     implicitHeight: 76 + (mode === "walls" ? 176 : mode === "grid" ? 330 : mode === "tones" ? 226 : Math.max(1, rows) * 56 + 10)
-
-    function type(t) { box.text = t; box.forceActiveFocus() }
-    Component.onCompleted: { if (Theme.Controls.launchText) { type(Theme.Controls.launchText); Theme.Controls.launchText = "" } }
 
     // the list grows up under a resting pointer; that is not a choice
     property point _rest: Qt.point(-1, -1)
@@ -32,20 +26,6 @@ Engine {
         return Math.abs(p.x - _rest.x) + Math.abs(p.y - _rest.y) > 4
     }
 
-    // ── commands ──
-    readonly property var own: [
-        { name: "Wallpaper",  sub: "Change the picture, and every colour with it", words: "background image", glyph: "\u{F0E09}", keep: true, run: () => root.type(">wallpaper ") },
-        { name: "Colours",    sub: "The same picture, worn differently", words: "colors scheme palette flavour", glyph: "\u{F03D8}", keep: true, run: () => root.type(">colours ") },
-        { name: "Rice",       sub: "Trade this whole desktop for the other one", words: "theme shizuku sora look switch", glyph: "\u{F0328}", run: () => Theme.Rice.picking = true },
-        { name: Theme.Shizuku.light ? "Dark" : "Light", sub: Theme.Shizuku.light ? "Turn the lights down" : "Turn the lights up", words: "light dark mode theme", glyph: Theme.Shizuku.light ? "\u{F0594}" : "\u{F0599}", run: () => Theme.Shizuku.setMode("toggle") }
-    ]
-    function commands(q) {
-        const skip = ["Wallpapers", "Switch to dark mode", "Switch to light mode"]
-        const all = own.map(a => Object.assign({ kind: "action" }, a))
-            .concat(actions.filter(a => !skip.includes(a.name)).map(a => ({ kind: "action", name: a.name, sub: "", words: a.words, glyph: a.glyph, run: a.run })))
-        if (!q) return all
-        return all.map(a => ({ a: a, s: score(a.name, a.words, q) })).filter(x => x.s >= 0 && x.s < 4).sort((x, y) => x.s - y.s).map(x => x.a)
-    }
     function launchAt(i) {
         if (mode === "walls") { const w = strip.model[strip.currentIndex]; if (w) { hide(); Theme.Shizuku.setWallpaper(w.path) } return }
         if (mode === "tones") { const t = tones.shown[tones.at]; if (t) Theme.Shizuku.setFlavour(t.id); return }
@@ -121,12 +101,6 @@ Engine {
     }
 
     // ── >wallpaper: a strip, the one in the middle a size larger ──
-    property var walls: []
-    Process {
-        running: root.mode === "walls" && root.walls.length === 0
-        command: [Quickshell.shellDir + "/scripts/wallpaper.py", "list"]
-        stdout: StdioCollector { onStreamFinished: { try { root.walls = JSON.parse(text) } catch (e) {} } }
-    }
     ListView {
         id: strip
         visible: root.mode === "walls"
@@ -134,7 +108,7 @@ Engine {
         width: 1056; height: 164
         clip: true
         orientation: ListView.Horizontal
-        model: visible ? root.walls.filter(w => !root.rest || w.name.toLowerCase().includes(root.rest)) : []
+        model: root.wallsFound
         onModelChanged: Qt.callLater(() => { currentIndex = Math.max(0, model.findIndex(w => w.path === Theme.Shizuku.wallpaper)) })
         preferredHighlightBegin: width / 2 - 104; preferredHighlightEnd: width / 2 + 104
         highlightRangeMode: ListView.StrictlyEnforceRange
@@ -166,16 +140,10 @@ Engine {
         id: tones
         visible: root.mode === "tones"
         x: 12; y: 12; width: 536; height: 216
-        property var flavours: []
         property int at: 0
-        readonly property var names: ({ soft: "Soft", deep: "Deep", rich: "Rich", mono: "Mono", duo: "Duo", second: "Swapped", tonal: "Tonal" })
-        readonly property var shown: flavours.filter(f => !root.rest || names[f.id].toLowerCase().includes(root.rest))
-        onVisibleChanged: if (visible) ask.running = true
-        Process {
-            id: ask
-            command: [Quickshell.shellDir + "/scripts/wallpaper.py", "flavours"]
-            stdout: StdioCollector { onStreamFinished: { try { const d = JSON.parse(text); tones.flavours = d.flavours; tones.at = Math.max(0, d.flavours.findIndex(f => f.id === d.current)) } catch (e) {} } }
-        }
+        readonly property var shown: root.tonesFound
+        readonly property var names: root.toneNames
+        onShownChanged: at = Math.max(0, shown.findIndex(f => f.id === root.toneNow))
         Grid {
             anchors.fill: parent
             columns: 4; spacing: 8

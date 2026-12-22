@@ -1,5 +1,5 @@
 // Shizuku Quickshell — entry point.
-// The parts at the top are shared; the two blocks at the bottom are the rices
+// The parts at the top are shared; the blocks at the bottom are the rices
 // (Rice.qml), and only the one in use is loaded.
 
 import QtQuick
@@ -22,9 +22,11 @@ import "capture"
 import "switcher"
 import "stage"
 import "sora"
+import "tsukue"
 import "." as Theme
 
 ShellRoot {
+    Component.onCompleted: Theme.Todo.wake()      // things for today ring in every rice
     Background {}
     Picker {}
     Overview {}
@@ -51,7 +53,7 @@ ShellRoot {
     RicePicker {}
 
     LazyLoader {
-        active: !Theme.Rice.sora
+        active: Theme.Rice.shizuku
         component: Scope {
             Bar {}
             PopupList {}
@@ -61,5 +63,9 @@ ShellRoot {
     LazyLoader {
         active: Theme.Rice.sora
         component: Sora {}
+    }
+    LazyLoader {
+        active: Theme.Rice.tsukue
+        component: Tsukue {}
     }
 }

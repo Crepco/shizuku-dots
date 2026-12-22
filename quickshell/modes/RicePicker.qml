@@ -1,11 +1,12 @@
-// Choose a rice: Super+D, or `qs ipc call rice picker`. Two cards, each drawn with
-// the wallpaper and colours that rice was last wearing. It opens on the one you are
-// not in, so Super+D, Enter is a trade. ← → to look, Enter or a click to change.
+// Choose a rice: Super+D, or `qs ipc call rice picker`. A card each, drawn with
+// the wallpaper and colours that rice was last wearing. It opens on the next one
+// round, so Super+D, Enter is a trade. ← → to look, Enter or a click to change.
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "../" as Theme
+import "../sora"
 
 Scope {
     LazyLoader {
@@ -26,9 +27,9 @@ Scope {
             onTChanged: fade.alive = t > 0.01
 
             readonly property var rices: Theme.Rice.all
-            property int sel: Math.max(0, rices.findIndex(r => r.id !== Theme.Rice.current))
+            property int sel: (Theme.Rice.at + 1) % rices.length
             property point rest: Qt.point(-1, -1)
-            readonly property real cw: Math.min(760, width * 0.40)
+            readonly property real cw: Math.min(560, width * 0.29)
             readonly property real ch: cw * 9 / 16
 
             Item {
@@ -52,7 +53,7 @@ Scope {
 
             Row {
                 anchors.centerIn: parent
-                spacing: 36
+                spacing: 30
                 opacity: win.t
                 Repeater {
                     model: win.rices
@@ -61,6 +62,8 @@ Scope {
                         required property var modelData
                         required property int index
                         readonly property bool on: index === win.sel
+                        // each name in its own rice's type
+                        readonly property var face: ({ sora: ["URW Gothic", Font.DemiBold, "Adwaita Sans"], tsukue: ["Adwaita Sans", Font.DemiBold, "Adwaita Sans"] })[modelData.id] ?? ["Nunito", Font.Black, "Nunito"]
                         width: win.cw; height: win.ch + 92
                         transform: Translate { y: (1 - win.t) * (60 + card.index * 40) }
                         scale: on ? 1 : 0.92
@@ -75,8 +78,8 @@ Scope {
                             Behavior on opacity { NumberAnimation { duration: 180 } }
                         }
                         RiceMini { id: mini; width: win.cw; height: win.ch; radius: 22; rice: card.modelData.id; look: Theme.Rice.look(card.modelData.id) }
-                        Text { id: nm; y: win.ch + 20; anchors.horizontalCenter: parent.horizontalCenter; text: card.modelData.name; color: "#f4f1ee"; font.family: card.modelData.id === "sora" ? "URW Gothic" : "Nunito"; font.pixelSize: 26; font.weight: card.modelData.id === "sora" ? Font.DemiBold : Font.Black }
-                        Text { anchors { top: nm.bottom; topMargin: 2; horizontalCenter: parent.horizontalCenter } text: card.modelData.id === Theme.Rice.current ? "In use now" : card.modelData.line; color: "#c4beb9"; font.family: card.modelData.id === "sora" ? "Adwaita Sans" : "Nunito"; font.pixelSize: 14 }
+                        Text { id: nm; y: win.ch + 20; anchors.horizontalCenter: parent.horizontalCenter; text: card.modelData.name; color: "#f4f1ee"; font.family: card.face[0]; font.pixelSize: 26; font.weight: card.face[1] }
+                        Text { anchors { top: nm.bottom; topMargin: 2; horizontalCenter: parent.horizontalCenter } text: card.modelData.id === Theme.Rice.current ? "In use now" : card.modelData.line; color: "#c4beb9"; font.family: card.face[2]; font.pixelSize: 14 }
                         MouseArea {
                             anchors.fill: parent
                             hoverEnabled: true

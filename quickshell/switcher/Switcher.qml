@@ -141,7 +141,7 @@ Scope {
                         ClippingRectangle {
                             anchors.fill: parent
                             color: "transparent"
-                            radius: Theme.Rice.sora ? 16 : 0
+                            radius: !Theme.Rice.shizuku ? 16 : 0
                             transform: Matrix4x4 {
                                 matrix: Qt.matrix4x4(1, -win.slant, 0, win.slant * slice.height / 2,
                                                      0, 1, 0, 0,  0, 0, 1, 0,  0, 0, 0, 1)
@@ -176,7 +176,7 @@ Scope {
                             Rectangle {
                                 anchors.fill: parent
                                 antialiasing: true
-                                radius: Theme.Rice.sora ? 16 : 0
+                                radius: !Theme.Rice.shizuku ? 16 : 0
                                 color: "transparent"
                                 border.width: slice.current ? 2 : 1
                                 border.color: slice.current ? Theme.Shizuku.peach : Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.16)

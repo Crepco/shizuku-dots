@@ -43,7 +43,7 @@ Scope {
 
     // the countdown pill, on the focused screen
     LazyLoader {
-        active: Theme.Controls.focus
+        active: Theme.Controls.focus && !Theme.Rice.tsukue      // that one counts down in its folded column (tsukue/Desk.qml)
         PanelWindow {
             id: win
             screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
