@@ -2,36 +2,45 @@ import QtQuick
 import QtQuick.Layouts
 import "../" as Theme
 
-// Quick-settings tile: a flat tile and a round icon chip
-// that fills with the accent when on.
-// Left part toggles; optional chevron on the right opens a detail page.
+// Quick switch: a card with a round icon chip that fills with the accent when
+// on. `reserve` keeps the text clear of anything placed on the right.
 Rectangle {
     id: root
     property string icon: ""
     property string title: ""
     property string subtitle: ""
     property bool active: false
-    property bool hasPage: false
+    property real reserve: 0
     property color accent: Theme.Shizuku.peach
     signal toggled()
-    signal opened()
-
 
     implicitHeight: 60
-    radius: 10
-    color: mainMa.containsMouse || chevMa.containsMouse ? Theme.Shizuku.surface : Theme.Shizuku.surfaceAlt
+    radius: 12
+    color: active ? Theme.Shizuku.alpha(accent, mainMa.containsMouse ? 0.17 : 0.11)
+                  : Theme.Shizuku.alpha(Theme.Shizuku.surface, mainMa.containsMouse ? 0.7 : 0.45)
+    border.width: 1
+    border.color: active ? Theme.Shizuku.alpha(accent, 0.3) : Theme.Shizuku.alpha(Theme.Shizuku.border, 0.55)
     Behavior on color { ColorAnimation { duration: 160 } }
+    Behavior on border.color { ColorAnimation { duration: 160 } }
 
-    scale: mainMa.pressed || chevMa.pressed ? 0.97 : 1
+    scale: mainMa.pressed ? 0.98 : 1
     Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+    MouseArea {
+        id: mainMa
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.toggled()
+    }
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 14
-        anchors.rightMargin: root.hasPage ? 6 : 12
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12 + root.reserve
         spacing: 12
 
-        // the slanted chip
+        // the round chip
         Item {
             Layout.preferredWidth: 36; Layout.preferredHeight: 36
             Rectangle {
@@ -60,7 +69,7 @@ Rectangle {
                 color: root.active ? Theme.Shizuku.fg : Theme.Shizuku.fgDim
                 font.family: Theme.Fonts.family
                 font.pixelSize: Theme.Fonts.sizeMd
-                font.weight: Font.Bold
+                font.weight: Font.ExtraBold
                 elide: Text.ElideRight
             }
             Text {
@@ -68,41 +77,11 @@ Rectangle {
                 visible: text !== ""
                 text: root.subtitle
                 color: Theme.Shizuku.muted
-                font.family: Theme.Fonts.mono
-                font.pixelSize: Theme.Fonts.sizeSm - 2
+                font.family: Theme.Fonts.family
+                font.pixelSize: Theme.Fonts.sizeSm
                 elide: Text.ElideRight
             }
         }
-
-        Rectangle {
-            visible: root.hasPage
-            Layout.preferredWidth: 26; Layout.preferredHeight: 26
-            radius: 8
-            color: chevMa.containsMouse ? Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.08) : "transparent"
-            Text {
-                anchors.centerIn: parent
-                text: "󰅂"
-                color: chevMa.containsMouse ? Theme.Shizuku.fg : Theme.Shizuku.muted
-                font.family: Theme.Fonts.mono
-                font.pixelSize: 16
-            }
-            MouseArea {
-                id: chevMa
-                anchors.fill: parent
-                anchors.margins: -6
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.opened()
-            }
-        }
     }
 
-    MouseArea {
-        id: mainMa
-        anchors.fill: parent
-        anchors.rightMargin: root.hasPage ? 40 : 0
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: root.toggled()
-    }
 }

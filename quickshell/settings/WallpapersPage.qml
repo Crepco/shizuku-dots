@@ -201,7 +201,7 @@ ColumnLayout {
         Rectangle {
             anchors.fill: parent
             visible: drop.containsDrag
-            radius: 14
+            radius: 12
             color: Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.18)
             border.width: 2
             border.color: Theme.Shizuku.peach

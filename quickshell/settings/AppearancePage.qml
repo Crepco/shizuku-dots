@@ -5,15 +5,16 @@ import Quickshell.Io
 import Quickshell.Widgets
 import "../" as Theme
 import "../controls"
+import "../sora" as Sora
 
-ColumnLayout {
+Page {
     id: page
-    spacing: 14
-
-    PageTitle { Layout.fillWidth: true; title: "Appearance"; subtitle: "Every colour comes from your wallpaper. This is how it looks right now." }
+    title: "Appearance"
+    subtitle: "Every colour comes from your wallpaper. This is how it looks right now."
 
     RowLayout {
         Layout.fillWidth: true
+        Layout.fillHeight: false      // as tall as the preview, so the tiles line up with it
         spacing: 14
 
         // ── live preview: a tiny desktop built from the palette ──
@@ -21,7 +22,7 @@ ColumnLayout {
             id: pv
             Layout.preferredWidth: page.width - 190 - 14
             Layout.preferredHeight: Layout.preferredWidth * 9 / 16
-            radius: 16
+            radius: 12
             color: Theme.Shizuku.bg
             border.width: 1
             border.color: Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.08)
@@ -116,8 +117,14 @@ ColumnLayout {
                     Rectangle { width: 54 * pv.k; height: 4 * pv.k; radius: 2 * pv.k; color: Theme.Shizuku.fgDim }
                 }
             }
+            // the Sora rice has bones of its own
+            Loader {
+                anchors.fill: parent
+                active: Theme.Rice.sora
+                sourceComponent: Sora.RiceMini { rice: "sora"; radius: 12; look: Theme.Rice.look("sora") }
+            }
             Rectangle {
-                anchors { left: parent.left; bottom: parent.bottom; margins: 10 }
+                anchors { left: parent.left; leftMargin: Theme.Rice.sora ? 28 : 10; bottom: parent.bottom; bottomMargin: 10 }
                 implicitWidth: lbl.implicitWidth + 16; implicitHeight: 22; radius: 7
                 color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.75)
                 Text { id: lbl; anchors.centerIn: parent; text: "LIVE PREVIEW"; color: Theme.Shizuku.peach; font.family: Theme.Fonts.family; font.pixelSize: 10; font.weight: Font.Black; font.letterSpacing: 1.4 }
@@ -138,7 +145,7 @@ ColumnLayout {
                     readonly property bool current: (modelData.id === "light") === Theme.Shizuku.light
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: 14
+                    radius: 12
                     color: current ? Theme.Shizuku.peach : Theme.Shizuku.alpha(Theme.Shizuku.surface, ma.containsMouse ? 0.62 : 0.42)
                     border.width: 1
                     border.color: Theme.Shizuku.alpha(Theme.Shizuku.fg, current ? 0 : 0.05)
@@ -160,6 +167,12 @@ ColumnLayout {
         }
     }
 
+    Section { text: "RICE" }
+    RiceRow { Layout.fillWidth: true; Layout.bottomMargin: 4 }
+
+    Section { text: "COLOURS" }
+    FlavourRow { Layout.fillWidth: true; Layout.bottomMargin: 4 }
+
     Process {
         running: true
         command: ["pgrep", "-x", "hyprsunset"]
@@ -178,7 +191,28 @@ ColumnLayout {
         }
     }
 
-    Section { text: "Palette  ·  click a colour to copy it" }
+    Card {
+        visible: !Theme.Rice.sora
+        icon: "\u{F075A}"
+        title: "Live island"
+        hint: "The song, volume and brightness appear inside the clock island"
+        Toggle { on: Theme.Prefs.get("shell", "liveIsland", true); onFlipped: v => Theme.Prefs.set("shell", "liveIsland", v, false) }
+    }
+    Card {
+        icon: "\u{F03D8}"
+        title: "Song colours"
+        hint: "Bars, rings and the player take a soft tone from the album art"
+        Toggle { on: Theme.Prefs.get("shell", "songColour", true); onFlipped: v => Theme.Prefs.set("shell", "songColour", v, false) }
+    }
+
+    Card {
+        icon: "\u{F0F5B}"
+        title: "Tiny dancers"
+        hint: "In the " + (Theme.Rice.sora ? "side sheet" : "island") + ", launcher, overview, power menu and dashboard"
+        Toggle { on: Theme.Crew.on; onFlipped: v => Theme.Prefs.set("shell", "dancers", v, false) }
+    }
+
+    Section { text: "PALETTE  ·  CLICK A COLOUR TO COPY IT" }
     GridLayout {
         id: swatches
         Layout.fillWidth: true
@@ -202,7 +236,7 @@ ColumnLayout {
                     color: Theme.Shizuku[sw.modelData]
                     border.width: 1
                     border.color: Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.1)
-                    transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.32, 0, 0.32 * 17, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+                    transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.32 * Theme.Shizuku.cut, 0, 0.32 * 17 * Theme.Shizuku.cut, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
                     Behavior on color { ColorAnimation { duration: 300 } }
                     MouseArea {
                         anchors.fill: parent
@@ -220,5 +254,4 @@ ColumnLayout {
             }
         }
     }
-    Item { Layout.fillHeight: true }
 }

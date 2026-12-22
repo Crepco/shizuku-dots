@@ -35,33 +35,23 @@ ColumnLayout {
         }
     }
 
+    // rows are keyed by name, so a refresh updates them in place instead of
+    // rebuilding them (which threw away a half-typed password)
+    readonly property var byName: {
+        const m = {}
+        for (const n of Theme.Net.networks) m[n.ssid] = n
+        return m
+    }
+    ScriptModel { id: names; values: Theme.Net.networks.map(n => n.ssid) }
+
     // ── Header ──
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 10
-        IconButton { visible: root.showBack; icon: "󰁍"; onTapped: Theme.Controls.go("main") }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-            Text {
-                text: "Wi-Fi"
-                color: Theme.Shizuku.fg
-                font.family: Theme.Fonts.family
-                font.pixelSize: Theme.Fonts.sizeLg
-                font.weight: Font.Bold
-            }
-            Text {
-                text: !Theme.Net.radioOn ? "Off"
-                    : Theme.Net.netState === "wifi" ? Theme.Net.ssid
-                    : Theme.Net.netState === "ethernet" ? "Using wired connection"
-                    : "Not connected"
-                color: Theme.Shizuku.muted
-                font.family: Theme.Fonts.family
-                font.pixelSize: Theme.Fonts.sizeSm - 1
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-            }
-        }
+    PageHeader {
+        title: "Wi-Fi"
+        showBack: root.showBack
+        subtitle: !Theme.Net.radioOn ? "Off"
+                : Theme.Net.netState === "wifi" ? "Connected to " + Theme.Net.ssid
+                : Theme.Net.netState === "ethernet" ? "Using wired connection"
+                : "Not connected"
         IconButton {
             visible: Theme.Net.radioOn
             icon: "󰑐"
@@ -115,20 +105,22 @@ ColumnLayout {
             spacing: 4
 
             Repeater {
-                model: Theme.Net.networks
+                model: names
                 delegate: Rectangle {
                     id: row
-                    required property var modelData
-                    readonly property bool open: root.expanded === modelData.ssid
-                    readonly property bool busy: Theme.Net.connecting === modelData.ssid
+                    required property string modelData
+                    readonly property var net: root.byName[modelData]
+                        ?? ({ ssid: modelData, signal: 0, security: "", secured: false, active: false, known: false })
+                    readonly property bool open: root.expanded === modelData
+                    readonly property bool busy: Theme.Net.connecting === modelData
                     Layout.fillWidth: true
                     implicitHeight: col.implicitHeight + 12
                     radius: Theme.Shizuku.radiusMd
-                    color: modelData.active ? Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.14)
+                    color: net.active ? Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.11)
                          : open || rowMa.containsMouse ? Theme.Shizuku.surfaceAlt
                          : "transparent"
-                    border.width: open ? 1 : 0
-                    border.color: Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.35)
+                    border.width: open || net.active ? 1 : 0
+                    border.color: Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.3)
                     Behavior on color { ColorAnimation { duration: 140 } }
                     Behavior on implicitHeight { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                     clip: true
@@ -141,9 +133,9 @@ ColumnLayout {
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.PointingHandCursor
                         onClicked: mouse => {
-                            if (mouse.button === Qt.RightButton && row.modelData.known)
-                                root.expanded = root.open ? "" : row.modelData.ssid
-                            else root.clicked(row.modelData)
+                            if (mouse.button === Qt.RightButton && row.net.known)
+                                root.expanded = row.open ? "" : row.modelData
+                            else root.clicked(row.net)
                         }
                     }
 
@@ -160,12 +152,12 @@ ColumnLayout {
 
                             Rectangle {
                                 Layout.preferredWidth: 36; Layout.preferredHeight: 36
-                                radius: 10
-                                color: row.modelData.active ? Theme.Shizuku.peach : Theme.Shizuku.surface
+                                radius: 18
+                                color: row.net.active ? Theme.Shizuku.peach : Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.07)
                                 Text {
                                     anchors.centerIn: parent
-                                    text: Theme.Net.signalIcon(row.modelData.signal)
-                                    color: row.modelData.active ? Theme.Shizuku.bg : Theme.Shizuku.fgDim
+                                    text: Theme.Net.signalIcon(row.net.signal)
+                                    color: row.net.active ? Theme.Shizuku.bg : Theme.Shizuku.fgDim
                                     font.family: Theme.Fonts.family
                                     font.pixelSize: 16
                                 }
@@ -175,25 +167,25 @@ ColumnLayout {
                                 spacing: 0
                                 Text {
                                     Layout.fillWidth: true
-                                    text: row.modelData.ssid
+                                    text: row.modelData
                                     color: Theme.Shizuku.fg
                                     font.family: Theme.Fonts.family
                                     font.pixelSize: Theme.Fonts.sizeMd
-                                    font.weight: row.modelData.active ? Font.DemiBold : Font.Normal
+                                    font.weight: row.net.active ? Font.ExtraBold : Font.DemiBold
                                     elide: Text.ElideRight
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    text: root.subtitle(row.modelData)
-                                    color: Theme.Net.failed === row.modelData.ssid ? Theme.Shizuku.rose
-                                         : row.modelData.active ? Theme.Shizuku.peach : Theme.Shizuku.muted
+                                    text: root.subtitle(row.net)
+                                    color: Theme.Net.failed === row.modelData ? Theme.Shizuku.rose
+                                         : row.net.active ? Theme.Shizuku.peach : Theme.Shizuku.muted
                                     font.family: Theme.Fonts.family
                                     font.pixelSize: Theme.Fonts.sizeSm - 1
                                     elide: Text.ElideRight
                                 }
                             }
                             Text {
-                                visible: row.modelData.secured && !row.busy
+                                visible: row.net.secured && !row.busy
                                 text: "󰌾"
                                 color: Theme.Shizuku.muted
                                 font.family: Theme.Fonts.mono
@@ -208,7 +200,7 @@ ColumnLayout {
                                 RotationAnimator on rotation { running: row.busy; from: 0; to: 360; duration: 800; loops: Animation.Infinite }
                             }
                             Text {
-                                visible: row.modelData.active
+                                visible: row.net.active
                                 text: "󰄬"
                                 color: Theme.Shizuku.peach
                                 font.family: Theme.Fonts.mono
@@ -220,7 +212,7 @@ ColumnLayout {
                         RowLayout {
                             Layout.fillWidth: true
                             Layout.bottomMargin: 2
-                            visible: row.open && !row.modelData.known && row.modelData.secured
+                            visible: row.open && !row.net.known && row.net.secured
                             spacing: 6
 
                             Rectangle {
@@ -274,7 +266,7 @@ ColumnLayout {
                                 text: "Connect"
                                 primary: true
                                 enabled: pw.text.length >= 8
-                                function go() { if (enabled) { Theme.Net.connect(row.modelData, pw.text); root.expanded = "" } }
+                                function go() { if (enabled) { Theme.Net.connect(row.net, pw.text); root.expanded = "" } }
                                 onTapped: go()
                             }
                         }
@@ -283,24 +275,24 @@ ColumnLayout {
                         RowLayout {
                             Layout.fillWidth: true
                             Layout.bottomMargin: 2
-                            visible: row.open && (row.modelData.known || row.modelData.active)
+                            visible: row.open && (row.net.known || row.net.active)
                             spacing: 6
                             ActionButton {
                                 Layout.fillWidth: true
-                                text: row.modelData.active ? "Disconnect" : "Connect"
-                                primary: !row.modelData.active
+                                text: row.net.active ? "Disconnect" : "Connect"
+                                primary: !row.net.active
                                 onTapped: {
-                                    if (row.modelData.active) Theme.Net.disconnect(row.modelData.ssid)
-                                    else Theme.Net.connect(row.modelData)
+                                    if (row.net.active) Theme.Net.disconnect(row.modelData)
+                                    else Theme.Net.connect(row.net)
                                     root.expanded = ""
                                 }
                             }
                             ActionButton {
                                 Layout.fillWidth: true
-                                visible: row.modelData.known
+                                visible: row.net.known
                                 text: "Forget"
                                 danger: true
-                                onTapped: { Theme.Net.forget(row.modelData.ssid); root.expanded = "" }
+                                onTapped: { Theme.Net.forget(row.modelData); root.expanded = "" }
                             }
                         }
                     }

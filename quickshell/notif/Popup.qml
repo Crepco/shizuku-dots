@@ -1,7 +1,8 @@
 // One notification: a glass card (Hyprland blurs the wallpaper behind it).
 // App icon (or the sender's picture with the app as a badge), summary, body,
 // actions, and a hairline that counts down to auto-dismiss; hovering pauses it.
-// Urgent notifications get a rose edge and stay until dismissed.
+// Urgent notifications get a rose edge and stay until dismissed, and so do ones
+// that ask never to expire (timeout 0).
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -14,7 +15,8 @@ Item {
     required property var notif
 
     readonly property bool critical: notif?.urgency === NotificationUrgency.Critical
-    readonly property int timeout: notif?.expireTimeout > 0 ? notif.expireTimeout : 6000
+    readonly property int timeout: notif?.expireTimeout > 0 ? notif.expireTimeout : 6000   // ms; -1 = up to us
+    readonly property bool sticky: critical || notif?.expireTimeout === 0
     readonly property bool hovered: hover.hovered
     readonly property color accent: critical ? Theme.Shizuku.rose : Theme.Shizuku.peach
 
@@ -43,11 +45,11 @@ Item {
     // countdown (paused while hovered); urgent ones never expire
     property real remain: 1
     NumberAnimation on remain {
-        running: !root.critical
+        running: !root.sticky
         paused: running && root.hovered
         from: 1; to: 0
         duration: root.timeout
-        onFinished: if (root.notif) root.notif.dismiss()
+        onFinished: if (root.notif) root.notif.expire()
     }
 
     Rectangle {
@@ -56,7 +58,7 @@ Item {
         height: body.implicitHeight + 30
         x: (1 - root.enter) * 60
         opacity: root.enter
-        radius: 18
+        radius: 12
         color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.58)
         border.width: 1
         border.color: root.critical ? Theme.Shizuku.alpha(Theme.Shizuku.rose, 0.7)
@@ -67,7 +69,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
-            opacity: 0.16
+            opacity: root.critical ? 0.30 : 0.16
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0; color: root.accent }
@@ -98,8 +100,8 @@ Item {
 
                 ClippingRectangle {
                     anchors.fill: parent
-                    radius: 13
-                    color: Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.07)
+                    radius: 10
+                    color: root.critical && root.appIconSrc === "" ? root.accent : Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.07)
                     Image {
                         id: pic
                         anchors.fill: parent
@@ -119,7 +121,7 @@ Item {
                         anchors.centerIn: parent
                         visible: !pic.visible && root.appIconSrc === ""
                         text: root.critical ? "\u{F0026}" : "\u{F009A}"
-                        color: root.accent
+                        color: root.critical ? Theme.Shizuku.bg : root.accent
                         font.family: Theme.Fonts.mono
                         font.pixelSize: 22
                     }
@@ -216,7 +218,7 @@ Item {
                             required property var modelData
                             Layout.fillWidth: true
                             implicitHeight: 28
-                            radius: 9
+                            radius: 8
                             color: actMa.containsMouse ? root.accent : Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.08)
                             Behavior on color { ColorAnimation { duration: 120 } }
                             Text {
@@ -238,11 +240,11 @@ Item {
 
         // countdown hairline
         Rectangle {
-            visible: !root.critical
+            visible: !root.sticky
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 7
-            x: 18
-            width: (parent.width - 36) * root.remain
+            x: 14
+            width: (parent.width - 28) * root.remain
             height: 2
             radius: 1
             color: Theme.Shizuku.alpha(root.accent, root.hovered ? 0.9 : 0.5)

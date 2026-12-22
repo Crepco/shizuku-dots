@@ -6,11 +6,12 @@ import "../" as Theme
 import "../controls"
 import "../launcher"
 import "../dashboard"
+import "../inbox"
 
 // Three dynamic islands. Click one and it morphs into its panel:
 //   left   — Arch + workspaces   → app launcher
-//   center — date / clock        → dashboard (hover: now playing + quick stats)
-//   right  — wifi / bluetooth / battery icons (click → the center's Controls tab)
+//   center — date / clock, or whatever is live (LiveClock.qml) → dashboard (hover: quick look)
+//   right  — bell → inbox and timers; wifi / bluetooth / battery → the center's Controls tab
 // The window covers the screen but only takes input on the islands, except
 // while one is open — then a click anywhere else closes it.
 // (Frame.qml / Drawer.qml hold the alternative Caelestia-style frame, unused.)
@@ -26,7 +27,7 @@ Scope {
 
             readonly property string which: Theme.Controls.open
             readonly property bool here: Theme.Controls.screen === "" || Theme.Controls.screen === modelData.name
-            readonly property bool anyOpen: here && (which === "clock" || which === "launcher")
+            readonly property bool anyOpen: here && (which === "clock" || which === "launcher" || which === "inbox")
 
             anchors { top: true; left: true; right: true }
             implicitHeight: modelData.height
@@ -78,14 +79,10 @@ Scope {
                 anchors.horizontalCenter: parent.horizontalCenter
                 expanded: win.here && win.which === "clock"
                 // the Controls tab is a compact settings sheet; the rest need the room
-                expandedWidth: Theme.Controls.dashTab === 3 ? 460 : 940
+                expandedWidth: Theme.Controls.dashTab === 4 ? 480 : 940
                 panel: Component { Dashboard {} }
                 peek: Component { Peek {} }      // hover: now playing + quick stats
-                Item {
-                    implicitWidth: clock.implicitWidth
-                    height: 34
-                    Clock { id: clock; anchors.verticalCenter: parent.verticalCenter }
-                }
+                LiveClock { screenName: win.modelData.name }
             }
 
             Island {
@@ -93,9 +90,13 @@ Scope {
                 side: 1
                 flush: true
                 anchors.right: parent.right
+                expanded: win.here && win.which === "inbox"
+                expandedWidth: 420
+                panel: Component { InboxView {} }
                 RowLayout {
                     height: 34
                     spacing: 0
+                    Bell {}
                     Status {}
                 }
             }
@@ -109,3 +110,4 @@ Scope {
         }
     }
 }
+

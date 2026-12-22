@@ -14,7 +14,7 @@ Item {
         width: 4; height: 12
         color: Theme.Shizuku.peach
         antialiasing: true
-        transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.32, 0, 1.9, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+        transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.32 * Theme.Shizuku.cut, 0, 1.9 * Theme.Shizuku.cut, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
     }
     Text {
         x: 12

@@ -20,7 +20,7 @@ Variants {
         color: "black"
 
         property Item current: null
-        readonly property real slant: 0.32      // same lean as the picker cards
+        readonly property real slant: Theme.Shizuku.lean      // same lean as the picker cards
 
         // live wallpapers only play while they can be seen: paused under a
         // fullscreen window on this monitor and behind the lock screen
@@ -72,11 +72,13 @@ Variants {
             next.ready.connect(() => {
                 if (started) return
                 started = true
-                // the very first wallpaper just appears
-                if (!prev) next.reveal = 1
+                // the very first wallpaper just appears, and so does one that comes with a new rice
+                if (!prev || Theme.Rice.busy) { next.reveal = 1; win.sweep() }
                 else wipeIn.createObject(win, { target: next }).start()
             })
         }
+
+        function sweep() { for (const child of Array.from(stage.children)) if (child !== current) child.destroy() }
 
         Component {
             id: wipeIn
@@ -96,9 +98,24 @@ Variants {
 
         Item {
             id: stage
-            anchors.fill: parent
+            width: parent.width; height: parent.height
+            // the picture is a touch larger than the screen and slides a little with
+            // each workspace, so going right feels like moving right
+            readonly property bool drifts: Theme.Prefs.get("shell", "drift", true) && !Theme.Prefs.saver
+            readonly property int ws: Hyprland.monitorFor(win.screen)?.activeWorkspace?.id ?? 1
+            property real pan: drifts ? (5.5 - Math.max(1, Math.min(10, ws))) / 4.5 : 0
+            property real zoom: drifts ? 1.05 : 1
+            Behavior on pan { NumberAnimation { duration: 620; easing.type: Easing.OutCubic } }
+            Behavior on zoom { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+            x: pan * width * 0.02
             // login entrance: settle from a slight zoom while the black lifts
-            scale: 1 + 0.06 * (1 - Theme.Shizuku.outCubic(Theme.Shizuku.stage(0, 0.75)))
+            scale: zoom + 0.06 * (1 - Theme.Shizuku.outCubic(Theme.Shizuku.stage(0, 0.75)))
+        }
+        // clock, song and visualiser while the workspace is empty
+        Loader {
+            anchors.fill: parent
+            active: !Theme.Rice.sora        // Sora keeps the desktop bare; its frame dances instead (sora/Frame.qml)
+            sourceComponent: Desk { screen: win.modelData; live: win.live }
         }
         // focus mode: the wallpaper steps back
         Rectangle {

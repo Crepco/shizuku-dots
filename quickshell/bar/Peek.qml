@@ -31,9 +31,10 @@ ColumnLayout {
     }
 
     // scroll anywhere on the card for volume (the island's own MouseArea sits underneath)
+    Theme.WheelSteps { id: fine; unit: 24 }
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        onWheel: e => root.setVol(root.vol + (e.angleDelta.y > 0 ? 5 : -5))
+        onWheel: e => { const n = fine.take(e); if (n) root.setVol(root.vol + n) }
     }
 
     // ── now playing ──
@@ -95,7 +96,7 @@ ColumnLayout {
                 Rectangle {
                     width: parent.width * Theme.Media.progress
                     height: parent.height; radius: 2
-                    color: Theme.Shizuku.peach
+                    color: Theme.Media.accent
                     Behavior on width { NumberAnimation { duration: 400 } }
                 }
                 // click / drag to seek (taller hit area than the 4px bar)
@@ -140,7 +141,7 @@ ColumnLayout {
                     width: viz.step - 3
                     height: Math.max(3, (cava.bars[index * 2] ?? 0) / 100 * viz.height)
                     radius: width / 2
-                    color: Theme.Shizuku.peach
+                    color: Theme.Media.accent
                     opacity: 0.85
                 }
             }

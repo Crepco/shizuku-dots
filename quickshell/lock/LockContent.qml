@@ -79,7 +79,7 @@ Item {
                 brightness: -0.04
                 saturation: -0.1
             }
-            Rectangle { anchors.fill: parent; color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.42) }
+            Rectangle { anchors.fill: parent; color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.56) }
         }
         Rectangle {
             anchors.fill: parent
@@ -126,8 +126,8 @@ Item {
                         ColumnLayout {
                             spacing: 2
                             Text { text: Theme.Weather.ready ? Theme.Weather.label : "Loading…"; color: Theme.Shizuku.fg; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeMd; font.weight: Font.DemiBold }
-                            Text { visible: Theme.Weather.ready; text: "Feels like " + Math.round(Theme.Weather.feels) + "°C"; color: Theme.Shizuku.muted; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeSm - 1 }
-                            Text { visible: Theme.Weather.ready; text: "High " + Math.round(Theme.Weather.hi) + "° · Low " + Math.round(Theme.Weather.lo) + "°"; color: Theme.Shizuku.muted; font.family: Theme.Fonts.mono; font.pixelSize: Theme.Fonts.sizeSm - 1 }
+                            Text { visible: Theme.Weather.ready; text: "Feels like " + Math.round(Theme.Weather.feels) + "°C"; color: Theme.Shizuku.fgDim; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeSm - 1 }
+                            Text { visible: Theme.Weather.ready; text: "High " + Math.round(Theme.Weather.hi) + "° · Low " + Math.round(Theme.Weather.lo) + "°"; color: Theme.Shizuku.fgDim; font.family: Theme.Fonts.mono; font.pixelSize: Theme.Fonts.sizeSm - 1 }
                         }
                     }
                 }
@@ -195,14 +195,16 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         gradient: Gradient {
-                            GradientStop { position: 0.0; color: Qt.rgba(0.1, 0.1, 0.15, 0.30) }
-                            GradientStop { position: 0.5; color: Qt.rgba(0.09, 0.09, 0.14, 0.62) }
-                            GradientStop { position: 1.0; color: Qt.rgba(0.08, 0.08, 0.12, 0.92) }
+                            // clear over the cover, dark where the title and buttons sit
+                            GradientStop { position: 0.0; color: Qt.rgba(0.09, 0.09, 0.13, 0.10) }
+                            GradientStop { position: 0.38; color: Qt.rgba(0.09, 0.09, 0.13, 0.34) }
+                            GradientStop { position: 0.72; color: Qt.rgba(0.08, 0.08, 0.12, 0.84) }
+                            GradientStop { position: 1.0; color: Qt.rgba(0.08, 0.08, 0.12, 0.95) }
                         }
                     }
 
                     ColumnLayout {
-                        anchors.centerIn: parent
+                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 50 }
                         width: parent.width - 48
                         spacing: 4
                         visible: mediaCard.has
@@ -363,7 +365,7 @@ Item {
                         id: greet
                         anchors.centerIn: parent
                         textFormat: Text.StyledText
-                        text: (root.hour < 5 || root.hour >= 21 ? "\u{F0594}" : "\u{F05A8}") + "  " + root.greeting + ", <b>" + root.user + "</b>"
+                        text: (root.hour < 5 || root.hour >= 21 ? "\u{F0594}" : root.hour >= 17 ? "\u{F059A}" : "\u{F05A8}") + "&nbsp;&nbsp;" + root.greeting + ", <b>" + root.user + "</b>"
                         color: Theme.Shizuku.fgDim
                         font.family: Theme.Fonts.family
                         font.pixelSize: Theme.Fonts.sizeSm + 1
@@ -400,7 +402,7 @@ Item {
                         anchors.leftMargin: 16
                         anchors.verticalCenter: parent.verticalCenter
                         text: "\u{F033E}"
-                        color: root.ctx.authError ? Theme.Shizuku.rose : Theme.Shizuku.muted
+                        color: root.ctx.authError ? Theme.Shizuku.rose : Theme.Shizuku.fgDim
                         font.family: Theme.Fonts.mono
                         font.pixelSize: 15
                     }
@@ -410,7 +412,7 @@ Item {
                         text: root.ctx.status === "checking…" ? "Checking…"
                             : root.ctx.authError ? (root.ctx.status === "wrong" ? "Wrong password" : "Authentication error")
                             : "Enter your password"
-                        color: root.ctx.authError ? Theme.Shizuku.rose : Theme.Shizuku.muted
+                        color: root.ctx.authError ? Theme.Shizuku.rose : Theme.Shizuku.fgDim
                         font.family: Theme.Fonts.family
                         font.pixelSize: Theme.Fonts.sizeSm + 1
                     }
@@ -432,7 +434,7 @@ Item {
                         anchors.rightMargin: 48
                         anchors.verticalCenter: parent.verticalCenter
                         text: pill.reveal ? "\u{F0208}" : "\u{F0209}"
-                        color: pill.reveal ? Theme.Shizuku.peach : Theme.Shizuku.muted
+                        color: pill.reveal ? Theme.Shizuku.peach : Theme.Shizuku.fgDim
                         font.family: Theme.Fonts.mono
                         font.pixelSize: 16
                         MouseArea {
@@ -530,7 +532,7 @@ Item {
                         Text {
                             text: Theme.Notifs.count === 0 ? "Notifications"
                                 : Theme.Notifs.count + (Theme.Notifs.count === 1 ? " notification" : " notifications")
-                            color: Theme.Shizuku.muted
+                            color: Theme.Shizuku.fgDim
                             font.family: Theme.Fonts.family
                             font.pixelSize: Theme.Fonts.sizeSm
                             font.weight: Font.DemiBold
@@ -539,7 +541,7 @@ Item {
                         Text {
                             visible: Theme.Notifs.count > 0
                             text: "Clear"
-                            color: clr.containsMouse ? Theme.Shizuku.peach : Theme.Shizuku.muted
+                            color: clr.containsMouse ? Theme.Shizuku.peach : Theme.Shizuku.fgDim
                             font.family: Theme.Fonts.family
                             font.pixelSize: Theme.Fonts.sizeSm
                             MouseArea { id: clr; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Theme.Notifs.clear() }

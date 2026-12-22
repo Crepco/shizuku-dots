@@ -6,10 +6,13 @@ import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import "../" as Theme
+import Quickshell.Widgets
 import "../dashboard"
+import "bt.js" as Bt
 
-// Control center — settings only: quick tiles, with Wi-Fi / Bluetooth / Displays sub pages
-// that slide in. Page comes from Theme.Controls.page.
+// Control center — settings only: battery on a strip of wallpaper, Wi-Fi and
+// Bluetooth, light / dark cut from the wallpaper, quick switches, focus.
+// Wi-Fi / Bluetooth / Displays slide in as sub pages (Theme.Controls.page).
 Item {
     id: root
     implicitHeight: pager.item ? pager.item.implicitHeight : 0
@@ -52,7 +55,7 @@ Item {
         id: mainC
         ColumnLayout {
             id: main
-            spacing: 14
+            spacing: 12
 
             // ── state ──
             readonly property var sink: Pipewire.defaultAudioSink
@@ -69,17 +72,22 @@ Item {
             readonly property bool charging: bat?.state === UPowerDeviceState.Charging
                                           || bat?.state === UPowerDeviceState.FullyCharged
 
-            property string uptime: ""
-            FileView {
-                id: upFile
-                path: "/proc/uptime"
-                onLoaded: {
-                    const s = parseFloat(text().split(" ")[0])
-                    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60)
-                    main.uptime = "up " + (h > 0 ? h + "h " : "") + m + "m"
-                }
+            function span(secs) {
+                const h = Math.floor(secs / 3600), m = Math.round((secs % 3600) / 60)
+                return h > 0 ? h + "h " + m + "m" : m + " min"
             }
-            Timer { interval: 60000; running: true; repeat: true; onTriggered: upFile.reload() }
+            readonly property string batLine: {
+                if (!hasBat) return "Up for " + Theme.SysStats.uptime
+                if (bat.state === UPowerDeviceState.Charging) return bat.timeToFull > 0 ? span(bat.timeToFull) + " until full" : "Charging"
+                if (charging || !UPower.onBattery) return "Plugged in"
+                return bat.timeToEmpty > 0 ? span(bat.timeToEmpty) + " left" : "On battery"
+            }
+            readonly property color batTone: charging ? Theme.Shizuku.sage : batPct <= 15 ? Theme.Shizuku.rose : Theme.Shizuku.peach
+
+            // sections land one after another
+            property real intro: 0
+            NumberAnimation on intro { from: 0; to: 1; duration: 420; easing.type: Easing.OutCubic }
+            function land(i) { return Math.max(0, Math.min(1, intro * 1.9 - i * 0.16)) }
 
             Process {
                 running: true
@@ -87,182 +95,287 @@ Item {
                 onExited: code => Theme.Controls.nightLight = code === 0
             }
 
-            // ── Header ──
-            RowLayout {
+            // ── you, on the wallpaper ──
+            ClippingRectangle {
                 Layout.fillWidth: true
-                spacing: 12
+                implicitHeight: 128
+                radius: 12
+                color: Theme.Shizuku.surface
+                border.width: 1
+                border.color: Theme.Shizuku.alpha(Theme.Shizuku.border, 0.55)
+                opacity: main.land(0)
 
+                Image {
+                    width: parent.width; height: parent.height + 24
+                    y: -24 * main.land(0)          // drifts into place
+                    source: "file://" + Theme.Shizuku.wallStill
+                    sourceSize.width: 960
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                }
                 Rectangle {
-                    Layout.preferredWidth: 44; Layout.preferredHeight: 44
-                    radius: 22
+                    anchors.fill: parent
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: Theme.Shizuku.peach }
-                        GradientStop { position: 1; color: Theme.Shizuku.cream }
-                    }
-                    Text {
-                        anchors.centerIn: parent
-                        text: Theme.Distro.logo
-                        color: Theme.Shizuku.bg
-                        font.family: Theme.Fonts.family
-                        font.pixelSize: 20
+                        GradientStop { position: 0; color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.95) }
+                        GradientStop { position: 0.42; color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.78) }
+                        GradientStop { position: 1; color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.12) }
                     }
                 }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 1
-                    Text {
-                        text: Quickshell.env("USER") || "user"
-                        color: Theme.Shizuku.fg
-                        font.family: Theme.Fonts.family
-                        font.pixelSize: Theme.Fonts.sizeLg
-                        font.weight: Font.Bold
-                    }
-                    RowLayout {
-                        spacing: 8
+
+                Column {
+                    anchors { left: parent.left; leftMargin: 16; top: parent.top; topMargin: 8 }
+                    spacing: -6
+                    Row {
+                        spacing: 3
                         Text {
-                            text: main.uptime
-                            color: Theme.Shizuku.muted
-                            font.family: Theme.Fonts.mono
-                            font.pixelSize: Theme.Fonts.sizeSm - 1
+                            id: big
+                            text: main.hasBat ? Math.round(main.batPct) : (Quickshell.env("USER") || "you")
+                            color: Theme.Shizuku.fg
+                            font.family: Theme.Fonts.family; font.pixelSize: 52; font.weight: Font.Black; font.letterSpacing: -2
                         }
                         Text {
                             visible: main.hasBat
-                            text: (main.charging ? "󰂄 " : "󰁹 ") + Math.round(main.batPct) + "%"
-                            color: main.charging ? Theme.Shizuku.sage
-                                 : main.batPct <= 15 ? Theme.Shizuku.rose : Theme.Shizuku.fgDim
-                            font.family: Theme.Fonts.mono
-                            font.pixelSize: Theme.Fonts.sizeSm - 1
+                            anchors.baseline: big.baseline
+                            text: "%"
+                            color: Theme.Shizuku.fgDim
+                            font.family: Theme.Fonts.family; font.pixelSize: 22; font.weight: Font.Bold
+                        }
+                    }
+                    Text {
+                        text: (main.charging ? "\u{F0084}  " : "") + main.batLine
+                        color: main.charging ? Theme.Shizuku.sage : Theme.Shizuku.fgDim
+                        font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeMd; font.weight: Font.Bold
+                    }
+                }
+
+                // charge, in the picker's slanted ticks
+                Row {
+                    visible: main.hasBat
+                    anchors { left: parent.left; leftMargin: 18; bottom: parent.bottom; bottomMargin: 14 }
+                    spacing: 4
+                    Repeater {
+                        model: 20
+                        Rectangle {
+                            required property int index
+                            readonly property bool lit: index < Math.ceil(main.batPct / 5 * main.land(1))
+                            width: 7; height: 12
+                            antialiasing: true
+                            color: lit ? main.batTone : Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.13)
+                            Behavior on color { ColorAnimation { duration: 120 } }
+                            transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.32 * Theme.Shizuku.cut, 0, 1.9 * Theme.Shizuku.cut, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
                         }
                     }
                 }
-                Item { Layout.fillWidth: true }
-                IconButton {
-                    icon: "󰹑"
-                    onTapped: {
-                        Theme.Controls.close()
-                        Quickshell.execDetached(["bash", "-c", "sleep 0.4; mkdir -p ~/Pictures/Screenshots; grim - | tee ~/Pictures/Screenshots/$(date +%Y%m%d_%H%M%S).png | wl-copy"])
+
+                Row {
+                    anchors { right: parent.right; bottom: parent.bottom; margins: 12 }
+                    spacing: 8
+                    IconButton {
+                        glass: true; size: 36
+                        icon: "\u{F0E51}"
+                        onTapped: {
+                            Theme.Controls.close()
+                            Theme.Shots.begin("photo", 420)
+                        }
                     }
-                }
-                IconButton {
-                    icon: "󰌾"
-                    onTapped: { Theme.Controls.close(); Quickshell.execDetached(["qs", "ipc", "call", "lock", "activate"]) }
-                }
-                IconButton {
-                    icon: "󰐥"
-                    accent: Theme.Shizuku.rose
-                    filled: true
-                    onTapped: Theme.Controls.show("power")
+                    IconButton {
+                        glass: true; size: 36
+                        icon: "\u{F033E}"
+                        onTapped: { Theme.Controls.close(); Quickshell.execDetached(["qs", "ipc", "call", "lock", "activate"]) }
+                    }
+                    IconButton {
+                        glass: true; size: 36
+                        icon: "\u{F0425}"
+                        accent: Theme.Shizuku.rose
+                        onTapped: Theme.Controls.show("power")
+                    }
                 }
             }
 
-            // ── Quick tiles ──
-            GridLayout {
+            // ── connections ──
+            RowLayout {
                 Layout.fillWidth: true
-                columns: 2
-                rowSpacing: 8
-                columnSpacing: 8
-
-                QuickTile {
+                spacing: 12
+                opacity: main.land(1)
+                LinkCard {
                     Layout.fillWidth: true
-                    icon: !Theme.Net.radioOn ? "󰤮" : Theme.Net.netState === "wifi" ? Theme.Net.signalIcon(Theme.Net.signal)
-                        : Theme.Net.netState === "ethernet" ? "󰈀" : "󰤯"
-                    title: "Wi-Fi"
-                    subtitle: !Theme.Net.radioOn ? "Off"
-                            : Theme.Net.netState === "wifi" ? Theme.Net.ssid
-                            : Theme.Net.netState === "ethernet" ? "Wired" : "Not connected"
-                    active: Theme.Net.radioOn
-                    hasPage: true
+                    Layout.preferredWidth: 1
+                    icon: !Theme.Net.radioOn ? "\u{F092E}" : Theme.Net.netState === "ethernet" ? "\u{F0200}"
+                        : Theme.Net.netState === "wifi" ? "\u{F0928}" : "\u{F092F}"
+                    title: Theme.Net.netState === "ethernet" ? "Wired" : Theme.Net.radioOn && Theme.Net.netState === "wifi" ? Theme.Net.ssid : "Wi-Fi"
+                    subtitle: Theme.Net.netState === "ethernet" ? "Ethernet"
+                            : !Theme.Net.radioOn ? "Off"
+                            : Theme.Net.netState !== "wifi" ? "Not connected"
+                            : Theme.Net.signal > 75 ? "Strong signal" : Theme.Net.signal > 50 ? "Good signal"
+                            : Theme.Net.signal > 25 ? "Weak signal" : "Very weak signal"
+                    active: Theme.Net.radioOn || Theme.Net.netState === "ethernet"
+                    accent: Theme.Shizuku.peach
                     onToggled: Theme.Net.setRadio(!Theme.Net.radioOn)
                     onOpened: Theme.Controls.go("wifi")
+
+                    Row {
+                        visible: Theme.Net.radioOn && Theme.Net.netState === "wifi"
+                        spacing: 3
+                        Repeater {
+                            model: 4
+                            Rectangle {
+                                required property int index
+                                anchors.bottom: parent.bottom
+                                width: 6; height: 9 + index * 6
+                                antialiasing: true
+                                color: Theme.Net.signal > index * 25 ? Theme.Shizuku.peach : Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.14)
+                                Behavior on color { ColorAnimation { duration: 200 } }
+                                transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.2 * Theme.Shizuku.cut, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+                            }
+                        }
+                    }
                 }
-                QuickTile {
+                LinkCard {
                     Layout.fillWidth: true
-                    icon: !(main.bt?.enabled) ? "󰂲" : main.btConnected.length > 0 ? "󰂱" : "󰂯"
-                    title: "Bluetooth"
+                    Layout.preferredWidth: 1
+                    icon: !(main.bt?.enabled) ? "\u{F00B2}" : main.btConnected.length > 0 ? "\u{F00B1}" : "\u{F00AF}"
+                    title: main.btConnected.length === 1 ? main.btConnected[0].name
+                         : main.btConnected.length > 1 ? main.btConnected.length + " devices" : "Bluetooth"
                     subtitle: !main.bt ? "Unavailable"
                             : !main.bt.enabled ? "Off"
-                            : main.btConnected.length === 1 ? main.btConnected[0].name
-                            : main.btConnected.length > 1 ? main.btConnected.length + " devices"
-                            : "On"
+                            : main.btConnected.length === 1 ? "Connected"
+                            : main.btConnected.length > 1 ? main.btConnected.map(d => d.name).join(", ") : "Nothing connected"
                     active: main.bt?.enabled ?? false
-                    hasPage: true
+                    accent: Theme.Shizuku.cream
                     onToggled: if (main.bt) main.bt.enabled = !main.bt.enabled
                     onOpened: Theme.Controls.go("bluetooth")
+
+                    // what is connected, ringed by its battery when it reports one
+                    Row {
+                        visible: main.bt?.enabled ?? false
+                        spacing: 6
+                        Repeater {
+                            model: main.btConnected.slice(0, 3)
+                            Ring {
+                                required property var modelData
+                                implicitWidth: 34; implicitHeight: 34
+                                thickness: 3
+                                accent: !modelData.batteryAvailable ? "transparent" : modelData.battery < 0.2 ? Theme.Shizuku.rose : Theme.Shizuku.cream
+                                value: modelData.batteryAvailable ? modelData.battery : 0
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: Bt.glyph(modelData)
+                                    color: Theme.Shizuku.fg
+                                    font.family: Theme.Fonts.mono
+                                    font.pixelSize: 15
+                                }
+                            }
+                        }
+                    }
                 }
+            }
+
+            // ── light / dark ──
+            ModeSplit { Layout.fillWidth: true; opacity: main.land(2) }
+
+            // ── quick switches ──
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+                opacity: main.land(3)
                 QuickTile {
                     Layout.fillWidth: true
-                    icon: Theme.Controls.dnd ? "󰂛" : "󰂚"
+                    Layout.preferredWidth: 1
+                    icon: Theme.Controls.dnd ? "\u{F009B}" : "\u{F009A}"
                     title: "Silent"
                     subtitle: Theme.Controls.dnd ? "Popups hidden" : "Off"
                     active: Theme.Controls.dnd
+                    accent: Theme.Shizuku.mauve
                     onToggled: Theme.Controls.dnd = !Theme.Controls.dnd
                 }
                 QuickTile {
                     Layout.fillWidth: true
-                    icon: "󰖔"
-                    title: "Night Light"
-                    subtitle: Theme.Controls.nightLight ? "4500K" : "Off"
+                    Layout.preferredWidth: 1
+                    icon: "\u{F0335}"
+                    title: "Night light"
+                    subtitle: Theme.Controls.nightLight ? "Warmer, 4500K" : "Off"
                     active: Theme.Controls.nightLight
+                    accent: Theme.Shizuku.slateBlue
                     onToggled: {
                         const on = !Theme.Controls.nightLight
                         Quickshell.execDetached(on ? ["hyprsunset", "-t", "4500"] : ["pkill", "-x", "hyprsunset"])
                         Theme.Controls.nightLight = on
                     }
                 }
-                QuickTile {
-                    Layout.fillWidth: true
-                    icon: Theme.Shizuku.light ? "\u{F05A8}" : "\u{F0594}"
-                    title: Theme.Shizuku.light ? "Light mode" : "Dark mode"
-                    subtitle: "From wallpaper"
-                    active: true
-                    onToggled: Theme.Shizuku.setMode("toggle")
-                }
-                QuickTile {
-                    Layout.fillWidth: true
-                    icon: "\u{F020A}"
-                    title: "Pick colour"
-                    subtitle: "Copies the hex"
-                    accent: Theme.Shizuku.peach
-                    onToggled: {
-                        Theme.Controls.close()
-                        Quickshell.execDetached(["bash", "-c", "sleep 0.4; c=$(hyprpicker -a) && [ -n \"$c\" ] && notify-send 'Colour copied' \"$c\""])
+            }
+
+            // ── focus, with how long ──
+            QuickTile {
+                id: focusTile
+                Layout.fillWidth: true
+                opacity: main.land(4)
+                icon: "\u{F051F}"
+                title: Theme.Controls.focus ? "Focusing" : "Focus"
+                subtitle: Theme.Controls.focus ? "Until " + Qt.formatTime(new Date(Theme.Controls.focusEnd), "h:mm ap") + ", tap to end"
+                                               : "Hides the bar and popups"
+                active: Theme.Controls.focus
+                reserve: Theme.Controls.focus ? 0 : mins.width + 12
+                onToggled: { Theme.Controls.close(); Theme.Controls.toggleFocus() }
+
+                Row {
+                    id: mins
+                    visible: !Theme.Controls.focus
+                    anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                    Repeater {
+                        model: [15, 25, 50, 90]
+                        Item {
+                            id: opt
+                            required property int modelData
+                            readonly property bool on: Theme.Controls.focusMins === modelData
+                            width: 44; height: 32
+                            Rectangle {
+                                anchors { fill: parent; leftMargin: 4; rightMargin: 4 }
+                                radius: 5
+                                antialiasing: true
+                                color: opt.on ? Theme.Shizuku.peach : Theme.Shizuku.alpha(Theme.Shizuku.fg, optMa.containsMouse ? 0.10 : 0)
+                                Behavior on color { ColorAnimation { duration: 140 } }
+                                transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.2 * Theme.Shizuku.cut, 0, 3.2 * Theme.Shizuku.cut, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+                            }
+                            Text {
+                                anchors.centerIn: parent
+                                text: opt.modelData
+                                color: opt.on ? Theme.Shizuku.bg : Theme.Shizuku.fgDim
+                                font.family: Theme.Fonts.mono
+                                font.pixelSize: Theme.Fonts.sizeMd
+                                font.weight: Font.Bold
+                            }
+                            MouseArea { id: optMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Theme.Controls.focusMins = opt.modelData }
+                        }
                     }
-                }
-                QuickTile {
-                    Layout.fillWidth: true
-                    Layout.columnSpan: 2
-                    icon: "\u{F051F}"
-                    title: Theme.Controls.focus ? "Focus · tap to end" : "Focus"
-                    subtitle: Theme.Controls.focus ? "until " + Qt.formatTime(new Date(Theme.Controls.focusEnd), "h:mm ap")
-                                                   : Theme.Controls.focusMins + " min · hides the bar, silences popups"
-                    active: Theme.Controls.focus
-                    onToggled: { Theme.Controls.close(); Theme.Controls.toggleFocus() }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        leftPadding: 4
+                        text: "min"
+                        color: Theme.Shizuku.muted
+                        font.family: Theme.Fonts.family
+                        font.pixelSize: Theme.Fonts.sizeSm
+                    }
                 }
             }
 
-            // ── Footer ──
+            // ── the rest, quietly ──
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                Layout.topMargin: -2
+                Layout.bottomMargin: -4
+                spacing: 0
+                opacity: main.land(5)
+                ShortcutButton { icon: "\u{F0379}"; text: "Displays"; onTapped: Theme.Controls.go("monitors") }
+                ShortcutButton { icon: "\u{F0493}"; text: "Settings"; onTapped: { Theme.Controls.close(); Quickshell.execDetached(["qs", "ipc", "call", "settings", "open", "wallpapers"]) } }
                 ShortcutButton {
-                    Layout.fillWidth: true
-                    icon: "󰍹"
-                    text: "Displays"
-                    onTapped: Theme.Controls.go("monitors")
+                    icon: "\u{F020A}"; text: "Colour"
+                    onTapped: {
+                        Theme.Controls.close()
+                        Theme.Shots.begin("colour", 420)
+                    }
                 }
-                ShortcutButton {
-                    Layout.fillWidth: true
-                    icon: "\u{F0493}"
-                    text: "Settings"
-                    onTapped: { Theme.Controls.close(); Quickshell.execDetached(["qs", "ipc", "call", "settings", "open", "wallpapers"]) }
-                }
-                ShortcutButton {
-                    Layout.fillWidth: true
-                    icon: "\u{F024B}"
-                    text: "Dotfiles"
-                    onTapped: { Theme.Controls.close(); Quickshell.execDetached(["code", Quickshell.env("HOME") + "/.config"]) }
-                }
+                ShortcutButton { icon: "\u{F024B}"; text: "Dotfiles"; onTapped: { Theme.Controls.close(); Quickshell.execDetached(["code", Quickshell.env("HOME") + "/.config"]) } }
             }
         }
     }

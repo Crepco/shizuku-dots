@@ -1,336 +1,211 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.Pipewire
 import "../" as Theme
+import "../sky"
 
-// Dashboard tab: weather + vertical clock | profile + calendar | gauges | volume + brightness | mini player
+// Dashboard tab. One band cut into three slices (the time on the wallpaper, the
+// sky outside, the record that is on) and the week underneath; volume and
+// brightness stand on the right. Anything with a tab of its own stays there.
 RowLayout {
     id: root
-    spacing: 12
-    implicitHeight: 344
+    spacing: 14
+    height: implicitHeight
 
-    // live clock (system timezone)
     property var now: new Date()
+    readonly property bool song: !!Theme.Media.player?.trackTitle
     Timer { interval: 1000; running: true; repeat: true; onTriggered: root.now = new Date() }
-
-    // ── Column A: weather + clock ──
-    ColumnLayout {
-        Layout.preferredWidth: 168
-        Layout.maximumWidth: 168
-        Layout.fillWidth: false
-        Layout.fillHeight: true
-        spacing: 12
-
-        Card {
-            Layout.fillWidth: true
-            implicitHeight: weatherCol.implicitHeight + 28
-            ColumnLayout {
-                id: weatherCol
-                anchors.fill: parent
-                anchors.margins: 14
-                spacing: 4
-                RowLayout {
-                    spacing: 10
-                    Text {
-                        text: Theme.Weather.icon
-                        color: Theme.Shizuku.cream
-                        font.family: Theme.Fonts.mono
-                        font.pixelSize: 42
-                    }
-                    ColumnLayout {
-                        spacing: -2
-                        Text {
-                            text: Theme.Weather.ready ? Math.round(Theme.Weather.temp) + "°C" : "--°"
-                            color: Theme.Shizuku.fg
-                            font.family: Theme.Fonts.mono
-                            font.pixelSize: 26
-                            font.weight: Font.Bold
-                        }
-                        Text {
-                            text: Theme.Weather.ready ? Theme.Weather.label : "Loading…"
-                            color: Theme.Shizuku.fgDim
-                            font.family: Theme.Fonts.family
-                            font.pixelSize: Theme.Fonts.sizeSm
-                        }
-                    }
-                }
-                Text {
-                    Layout.topMargin: 4
-                    text: "󰍎 " + Theme.Weather.city
-                    color: Theme.Shizuku.peach
-                    font.family: Theme.Fonts.mono
-                    font.pixelSize: Theme.Fonts.sizeSm
-                }
-                Text {
-                    visible: Theme.Weather.ready
-                    text: "󰔏 " + Math.round(Theme.Weather.lo) + "° / " + Math.round(Theme.Weather.hi) + "°   󰖎 " + Theme.Weather.humidity + "%"
-                    color: Theme.Shizuku.muted
-                    font.family: Theme.Fonts.mono
-                    font.pixelSize: Theme.Fonts.sizeSm - 1
-                }
-            }
-        }
-
-        Card {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            ColumnLayout {
-                anchors.centerIn: parent
-                spacing: -6
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: String(root.now.getHours() % 12 || 12).padStart(2, "0")
-                    color: Theme.Shizuku.peach
-                    font.family: Theme.Fonts.mono
-                    font.pixelSize: 46
-                    font.weight: Font.ExtraBold
-                }
-                Row {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: 6; Layout.bottomMargin: 6
-                    spacing: 5
-                    Repeater {
-                        model: 3
-                        Rectangle {
-                            width: 5; height: 5; radius: 2.5
-                            color: Theme.Shizuku.cream
-                            opacity: root.now.getSeconds() % 3 === index ? 1 : 0.3
-                            Behavior on opacity { NumberAnimation { duration: 300 } }
-                        }
-                    }
-                }
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: String(root.now.getMinutes()).padStart(2, "0")
-                    color: Theme.Shizuku.cream
-                    font.family: Theme.Fonts.mono
-                    font.pixelSize: 46
-                    font.weight: Font.Light
-                }
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: 8
-                    text: root.now.getHours() >= 12 ? "PM" : "AM"
-                    color: Theme.Shizuku.muted
-                    font.family: Theme.Fonts.mono
-                    font.pixelSize: Theme.Fonts.sizeMd
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: 2
-                }
-            }
-        }
-    }
-
-    // ── Column B: profile + calendar ──
     ColumnLayout {
         Layout.fillWidth: true
-        Layout.fillHeight: true
-        spacing: 12
+        Layout.preferredHeight: 338
+        spacing: 14
 
-        Card {
+        // ── the band ──
+        ClippingRectangle {
+            id: band
             Layout.fillWidth: true
-            implicitHeight: 84
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 12
-                Item {
-                    Layout.preferredWidth: 58; Layout.preferredHeight: 58
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 29
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0; color: Theme.Shizuku.peach }
-                            GradientStop { position: 1; color: Theme.Shizuku.cream }
-                        }
-                        Text { anchors.centerIn: parent; text: ""; color: Theme.Shizuku.bg; font.family: Theme.Fonts.mono; font.pixelSize: 26 }
-                    }
-                    // ~/.face overrides the default avatar if you add one
-                    ClippingRectangle {
-                        anchors.fill: parent
-                        radius: 29
-                        color: "transparent"
-                        visible: face.status === Image.Ready
-                        Image { id: face; anchors.fill: parent; source: "file://" + Quickshell.env("HOME") + "/.face"; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+            Layout.preferredHeight: 262
+            radius: 12
+            color: Theme.Shizuku.surface
+            readonly property real a: 330            // where the seams cross, halfway down
+            readonly property real b: 532
+
+            // you and the time, on the wallpaper
+            Theme.Pane {
+                x: -60; width: band.a + 60; height: band.height
+                Image {
+                    anchors.fill: parent
+                    source: "file://" + Theme.Shizuku.wallStill
+                    sourceSize.width: 960
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    opacity: status === Image.Ready ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.06) }
+                        GradientStop { position: 0.45; color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.12) }
+                        GradientStop { position: 0.70; color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.66) }
+                        GradientStop { position: 1; color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.94) }
                     }
                 }
-                ColumnLayout {
+            }
+            Row {
+                x: 20; anchors.bottom: parent.bottom; anchors.bottomMargin: 2
+                Text {
+                    text: (root.now.getHours() % 12 || 12) + ":"
+                    color: Theme.Shizuku.fg
+                    font.family: Theme.Fonts.family; font.pixelSize: 88; font.weight: Font.Black; font.letterSpacing: -4
+                }
+                Text {
+                    text: String(root.now.getMinutes()).padStart(2, "0")
+                    color: Theme.Shizuku.peach
+                    font.family: Theme.Fonts.family; font.pixelSize: 88; font.weight: Font.Black; font.letterSpacing: -4
+                }
+            }
+            // standing across the seam, music or not
+            Theme.Dancer { x: band.a - width / 2; anchors.bottom: parent.bottom; anchors.bottomMargin: 98; who: Theme.Crew.walker(0); size: 84; z: 1 }
+
+            // the sky
+            Theme.Pane {
+                id: skyPane
+                x: band.a; width: band.b - band.a; height: band.height
+                Sky { anchors.fill: parent }
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        GradientStop { position: 0.35; color: "transparent" }
+                        GradientStop { position: 1; color: Theme.Shizuku.alpha("#15131a", 0.62) }
+                    }
+                }
+                Rectangle { anchors.fill: parent; color: "white"; opacity: skyMa.containsMouse ? 0.05 : 0; Behavior on opacity { NumberAnimation { duration: 140 } } }
+            }
+            Column {
+                x: band.a + 6; anchors.bottom: parent.bottom; anchors.bottomMargin: 14
+                spacing: -5
+                Text {
+                    text: Theme.Weather.ready ? Math.round(Theme.Weather.temp) + "°" : "--°"
+                    color: "#f6f1f0"
+                    font.family: Theme.Fonts.family; font.pixelSize: 58; font.weight: Font.Black; font.letterSpacing: -2
+                }
+                Text {
+                    text: Theme.Weather.ready ? Theme.Weather.label : "Waiting for the sky"
+                    color: "#f6f1f0"
+                    font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeMd; font.weight: Font.ExtraBold
+                }
+            }
+            MouseArea { id: skyMa; x: band.a; width: band.b - band.a; height: band.height; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Theme.Controls.show("weather") }
+
+            // the record
+            Theme.Pane {
+                x: band.b; width: band.width - band.b + 60; height: band.height
+                Rectangle { anchors.fill: parent; color: Theme.Shizuku.surfaceAlt }
+                Image {
+                    id: art
+                    anchors.fill: parent
+                    source: Theme.Media.art
+                    sourceSize.width: 64
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    visible: false
+                }
+                MultiEffect {
+                    anchors.fill: parent
+                    source: art
+                    blurEnabled: true; blur: 1; blurMax: 64; blurMultiplier: 1.4
+                    autoPaddingEnabled: false
+                    opacity: art.status === Image.Ready ? 0.8 : 0
+                    Behavior on opacity { NumberAnimation { duration: 320 } }
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.12) }
+                        GradientStop { position: 0.5; color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.55) }
+                        GradientStop { position: 1; color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.90) }
+                    }
+                }
+            }
+            Record {        // leaning out of the corner
+                opacity: root.song ? 1 : 0.5
+                width: 196
+                x: band.width - 132; y: -66
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Theme.Controls.show("media") }
+            }
+            ColumnLayout {
+                anchors { right: parent.right; bottom: parent.bottom; rightMargin: 16; bottomMargin: 14 }
+                width: band.width - band.b - 28
+                spacing: 1
+                Text {
                     Layout.fillWidth: true
-                    spacing: 5
-                    Text {
-                        text: Quickshell.env("USER") || "user"
-                        color: Theme.Shizuku.fg
-                        font.family: Theme.Fonts.family
-                        font.pixelSize: Theme.Fonts.sizeLg
-                        font.weight: Font.Bold
-                    }
-                    Row {
-                        spacing: 6
-                        Chip { text: "󰖲 Hyprland" }
-                        Chip { text: "󰔟 " + Theme.SysStats.uptime; tint: Theme.Shizuku.peach }
-                    }
+                    text: root.song ? Theme.Media.title : "Nothing playing"
+                    color: Theme.Shizuku.fg
+                    font.family: Theme.Fonts.family; font.pixelSize: 17; font.weight: Font.ExtraBold
+                    elide: Text.ElideRight
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: root.song
+                    text: Theme.Media.artist
+                    color: Theme.Shizuku.fgDim
+                    font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeSm; font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+                Rectangle {
+                    visible: root.song
+                    Layout.fillWidth: true; Layout.topMargin: 10; Layout.bottomMargin: 10
+                    implicitHeight: 3; radius: 1.5
+                    color: Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.14)
+                    Rectangle { width: parent.width * Theme.Media.progress; height: 3; radius: 1.5; color: Theme.Media.accent }
+                }
+                RowLayout {
+                    spacing: 8
+                    Layout.topMargin: root.song ? 0 : 8
+                    RoundBtn { glyph: Theme.Media.playing ? "󰏤" : "󰐊"; big: true; onTapped: Theme.Media.player?.togglePlaying() }
+                    RoundBtn { visible: root.song; glyph: "󰒮"; onTapped: Theme.Media.player?.previous() }
+                    RoundBtn { visible: root.song; glyph: "󰒭"; onTapped: Theme.Media.player?.next() }
                 }
             }
+
+            Theme.Slit { at: band.a }
+            Theme.Slit { at: band.b }
         }
 
-        Card {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            implicitHeight: cal.implicitHeight + 24
-            MiniCalendar {
-                id: cal
-                anchors.fill: parent
-                anchors.margins: 12
-            }
-        }
+        WeekRail { Layout.fillWidth: true; Layout.fillHeight: true; today: root.now }
     }
 
-    // ── Column C: gauges ──
-    Card {
-        Layout.preferredWidth: 84
-        Layout.fillHeight: true
-        ColumnLayout {
-            anchors.centerIn: parent
-            spacing: 14
-            Gauge { value: Theme.SysStats.cpu / 100; glyph: "󰻠"; label: Math.round(Theme.SysStats.cpu) + "%"; accent: Theme.Shizuku.peach }
-            Gauge { value: Theme.SysStats.mem / 100; glyph: "󰍛"; label: Math.round(Theme.SysStats.mem) + "%"; accent: Theme.Shizuku.cream }
-            Gauge { value: Theme.SysStats.disk / 100; glyph: "󰋊"; label: Math.round(Theme.SysStats.disk) + "%"; accent: Theme.Shizuku.slateBlue }
-        }
-    }
-
-    // ── Column D: volume + brightness ──
+    // ── volume + brightness ──
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property real vol: (sink?.audio?.volume ?? 0) * 100
     readonly property bool muted: sink?.audio?.muted ?? false
     PwObjectTracker { objects: root.sink ? [root.sink] : [] }
 
-    Card {
-        Layout.preferredWidth: 116
+    RowLayout {
+        Layout.preferredWidth: 104
+        Layout.maximumWidth: 104
         Layout.fillHeight: true
-        RowLayout {
-            anchors.fill: parent
-            anchors.margins: 12
-            spacing: 10
-            VSlider {
-                Layout.fillHeight: true
-                icon: root.muted || root.vol === 0 ? "󰝟" : root.vol < 35 ? "󰕿" : root.vol < 70 ? "󰖀" : "󰕾"
-                dimmed: root.muted
-                accent: Theme.Shizuku.peach
-                value: root.vol
-                onMoved: v => { if (root.sink) { root.sink.audio.volume = v / 100; if (root.muted && v > 0) root.sink.audio.muted = false } }
-                onIconClicked: if (root.sink) root.sink.audio.muted = !root.muted
-            }
-            VSlider {
-                Layout.fillHeight: true
-                icon: Theme.Brightness.percent < 35 ? "󰃞" : Theme.Brightness.percent < 70 ? "󰃟" : "󰃠"
-                from: 1
-                accent: Theme.Shizuku.cream
-                value: Theme.Brightness.percent
-                onMoved: v => Theme.Brightness.setPercent(v)
-            }
+        spacing: 10
+        VSlider {
+            Layout.fillHeight: true
+            icon: root.muted || root.vol === 0 ? "󰝟" : root.vol < 35 ? "󰕿" : root.vol < 70 ? "󰖀" : "󰕾"
+            dimmed: root.muted
+            accent: Theme.Shizuku.peach
+            value: root.vol
+            onMoved: v => { if (root.sink) { root.sink.audio.volume = v / 100; if (root.muted && v > 0) root.sink.audio.muted = false } }
+            onIconClicked: if (root.sink) root.sink.audio.muted = !root.muted
         }
-    }
-
-    // ── Column E: mini player ──
-    Card {
-        Layout.preferredWidth: 190
-        Layout.fillHeight: true
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 14
-            spacing: 8
-
-            Ring {
-                Layout.alignment: Qt.AlignHCenter
-                implicitWidth: 132; implicitHeight: 132
-                thickness: 4
-                startAngle: 135; sweep: 270
-                value: Theme.Media.progress
-                ClippingRectangle {
-                    anchors.centerIn: parent
-                    width: 108; height: 108; radius: 54
-                    color: Theme.Shizuku.surface
-                    Image {
-                        anchors.fill: parent
-                        source: Theme.Media.art
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        visible: status === Image.Ready
-                    }
-                    Text {
-                        anchors.centerIn: parent
-                        visible: Theme.Media.art === ""
-                        text: "󰎈"
-                        color: Theme.Shizuku.muted
-                        font.family: Theme.Fonts.mono
-                        font.pixelSize: 36
-                    }
-                }
-            }
-            Text {
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                text: Theme.Media.title
-                color: Theme.Shizuku.fg
-                font.family: Theme.Fonts.family
-                font.pixelSize: Theme.Fonts.sizeMd
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
-            Text {
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                text: Theme.Media.artist || " "
-                color: Theme.Shizuku.muted
-                font.family: Theme.Fonts.family
-                font.pixelSize: Theme.Fonts.sizeSm - 1
-                elide: Text.ElideRight
-            }
-            Item { Layout.fillHeight: true }
-            RowLayout {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: 8
-                MediaBtn { glyph: "󰒮"; onTapped: Theme.Media.player?.previous() }
-                MediaBtn { glyph: Theme.Media.playing ? "󰏤" : "󰐊"; big: true; onTapped: Theme.Media.player?.togglePlaying() }
-                MediaBtn { glyph: "󰒭"; onTapped: Theme.Media.player?.next() }
-            }
+        VSlider {
+            Layout.fillHeight: true
+            icon: Theme.Brightness.percent < 35 ? "󰃞" : Theme.Brightness.percent < 70 ? "󰃟" : "󰃠"
+            from: 1
+            accent: Theme.Shizuku.cream
+            value: Theme.Brightness.percent
+            onMoved: v => Theme.Brightness.setPercent(v)
         }
-    }
-
-    component Chip: Rectangle {
-        property alias text: lbl.text
-        property color tint: Theme.Shizuku.fgDim
-        implicitWidth: lbl.implicitWidth + 16; implicitHeight: 22; radius: 6
-        color: Theme.Shizuku.alpha(tint, 0.12)
-        Text { id: lbl; anchors.centerIn: parent; color: parent.tint; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeSm - 1 }
-    }
-
-    component Gauge: Ring {
-        id: g
-        property string glyph: ""
-        property string label: ""
-        implicitWidth: 58; implicitHeight: 58
-        thickness: 5
-        Column {
-            anchors.centerIn: parent
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: g.glyph; color: Theme.Shizuku.fg; font.family: Theme.Fonts.mono; font.pixelSize: 15 }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: g.label; color: Theme.Shizuku.muted; font.family: Theme.Fonts.family; font.pixelSize: 9 }
-        }
-    }
-
-    component MediaBtn: Rectangle {
-        property string glyph: ""
-        property bool big: false
-        signal tapped()
-        implicitWidth: big ? 42 : 32; implicitHeight: implicitWidth
-        radius: big ? 12 : 9
-        color: big ? Theme.Shizuku.peach : (bma.containsMouse ? Theme.Shizuku.surface : Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.06))
-        scale: bma.pressed ? 0.92 : 1
-        Behavior on scale { NumberAnimation { duration: 110 } }
-        Text { anchors.centerIn: parent; text: parent.glyph; color: parent.big ? Theme.Shizuku.bg : Theme.Shizuku.fg; font.family: Theme.Fonts.mono; font.pixelSize: parent.big ? 20 : 16 }
-        MouseArea { id: bma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: parent.tapped() }
     }
 }

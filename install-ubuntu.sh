@@ -51,7 +51,7 @@ pkgs=(
     hypridle hyprpicker hyprsunset hyprpolkitagent
     # what the shell drives
     brightnessctl wireplumber playerctl network-manager nm-connection-editor bluez libnotify-bin
-    grim slurp wl-clipboard cliphist cava
+    grim slurp wf-recorder wl-clipboard cliphist cava
     # the wallpaper colours / icons script
     python3 imagemagick ffmpeg libgtk-3-bin libsecret-tools
     # apps the rice themes

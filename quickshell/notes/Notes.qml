@@ -112,7 +112,7 @@ Scope {
     Process {
         id: lister
         command: ["bash", "-c", `mkdir -p "$1" && cd "$1" || exit 0
-            for f in $(ls -t -- *.md 2>/dev/null); do
+            ls -t -- *.md 2>/dev/null | while IFS= read -r f; do
                 printf '%s\\t%s\\t%s\\n' "$f" "$(stat -c %Y -- "$f")" "$(head -n1 -- "$f")"
             done`, "_", root.dir]
         stdout: StdioCollector {

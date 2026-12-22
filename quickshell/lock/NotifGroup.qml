@@ -47,7 +47,7 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 8
                 Text { Layout.fillWidth: true; text: ng.modelData.app; color: Theme.Shizuku.fg; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeMd; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                Text { text: Theme.Notifs.ago(ng.modelData.items[0].time); color: Theme.Shizuku.muted; font.family: Theme.Fonts.mono; font.pixelSize: Theme.Fonts.sizeSm - 1 }
+                Text { text: Theme.Notifs.ago(ng.modelData.items[0].time); color: Theme.Shizuku.fgDim; font.family: Theme.Fonts.mono; font.pixelSize: Theme.Fonts.sizeSm - 1 }
                 Rectangle {
                     visible: ng.modelData.items.length > 1
                     implicitWidth: cnt.implicitWidth + 12; implicitHeight: 18; radius: 6
@@ -61,8 +61,8 @@ Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
                     textFormat: Text.StyledText
-                    text: "<font color='" + Theme.Shizuku.fgDim + "'>" + modelData.summary + "</font>"
-                        + (modelData.body ? "  <font color='" + Theme.Shizuku.muted + "'>" + modelData.body.replace(/\n/g, " ") + "</font>" : "")
+                    text: "<font color='" + Theme.Shizuku.fg + "'>" + modelData.summary + "</font>"
+                        + (modelData.body ? "  <font color='" + Theme.Shizuku.fgDim + "'>" + modelData.body.replace(/\n/g, " ") + "</font>" : "")
                     font.family: Theme.Fonts.family
                     font.pixelSize: Theme.Fonts.sizeSm
                     elide: Text.ElideRight

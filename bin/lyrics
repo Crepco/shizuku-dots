@@ -94,7 +94,16 @@ def api(path, params):
 
 
 def from_lrclib(artist, title, album, secs):
-    a, t = clean_artist(artist), clean_title(title)
+    t = clean_title(title)
+    # the name as given first ("Tyler, The Creator", "Simon & Garfunkel"), then the lead artist alone
+    for a in dict.fromkeys((artist.strip(), clean_artist(artist))):
+        text = _lookup(a, t, album, secs)
+        if text:
+            return text
+    return None
+
+
+def _lookup(a, t, album, secs):
     params = {"artist_name": a, "track_name": t}
     if album:
         params["album_name"] = album

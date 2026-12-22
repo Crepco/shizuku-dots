@@ -27,7 +27,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: 14
+        radius: 10
         color: Theme.Shizuku.surfaceAlt
         border.width: 1
         border.color: Theme.Shizuku.alpha(Theme.Shizuku.border, 0.6)
@@ -38,10 +38,15 @@ Item {
             anchors.bottom: parent.bottom
             width: parent.width
             height: Math.max(parent.width, parent.height * root.frac)
-            radius: 14
-            color: root.dimmed ? Theme.Shizuku.borderMid : root.accent
+            radius: 10
+            // brightest at the level, settling into the card towards the foot
+            property color tone: root.dimmed ? Theme.Shizuku.borderMid : root.accent
+            gradient: Gradient {
+                GradientStop { position: 0; color: fill.tone }
+                GradientStop { position: 1; color: Qt.tint(Theme.Shizuku.surfaceAlt, Theme.Shizuku.alpha(fill.tone, 0.66)) }
+            }
             Behavior on height { enabled: !ma.pressed; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-            Behavior on color { ColorAnimation { duration: 160 } }
+            Behavior on tone { ColorAnimation { duration: 160 } }
 
             // knob notch
             Rectangle {
@@ -55,6 +60,7 @@ Item {
         }
     }
 
+    Theme.WheelSteps { id: fine; unit: 24 }
     MouseArea {
         id: ma
         anchors.fill: parent
@@ -62,7 +68,7 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onPressed: mouse => root.setFromY(mouse.y)
         onPositionChanged: mouse => { if (pressed) root.setFromY(mouse.y) }
-        onWheel: wheel => root.moved(Math.min(100, Math.max(root.from, root.value + (wheel.angleDelta.y > 0 ? 5 : -5))))
+        onWheel: wheel => { const n = fine.take(wheel); if (n) root.moved(Math.min(100, Math.max(root.from, root.value + n))) }
     }
 
     // value on top (dark when the fill reaches it)
@@ -91,7 +97,7 @@ Item {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             onClicked: root.iconClicked()
-            onWheel: wheel => root.moved(Math.min(100, Math.max(root.from, root.value + (wheel.angleDelta.y > 0 ? 5 : -5))))
+            onWheel: wheel => { const n = fine.take(wheel); if (n) root.moved(Math.min(100, Math.max(root.from, root.value + n))) }
         }
     }
 }

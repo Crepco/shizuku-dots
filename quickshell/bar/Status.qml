@@ -12,7 +12,7 @@ Rectangle {
     Layout.preferredHeight: 26
     implicitWidth: row.implicitWidth + 20
     radius: 6
-    color: ma.containsMouse || (Theme.Controls.open === "clock" && Theme.Controls.dashTab === 3)
+    color: ma.containsMouse || (Theme.Controls.open === "clock" && Theme.Controls.dashTab === 4)
          ? Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.16) : Theme.Shizuku.alpha(Theme.Shizuku.surface, 0.55)
     Behavior on color { ColorAnimation { duration: 150 } }
 
@@ -80,10 +80,10 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: Theme.Controls.toggle("cc")
+        Theme.WheelSteps { id: fine; unit: 24 }
         onWheel: wheel => {
-            if (!root.sink) return
-            const v = Math.min(1, Math.max(0, root.sink.audio.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05)))
-            root.sink.audio.volume = v
+            const n = fine.take(wheel)
+            if (n && root.sink?.audio) root.sink.audio.volume = Math.min(1, Math.max(0, root.sink.audio.volume + n / 100))
         }
     }
 }

@@ -72,6 +72,22 @@ Singleton {
     }
     FileView { id: lua; path: root.dir + "prefs.lua"; preload: false }
 
+    // qs ipc call desk face Words · qs ipc call desk mood petals
+    IpcHandler {
+        target: "desk"
+        function face(name: string): string {
+            const all = ["Corner", "Stack", "Words", "Slice", "Quiet"]
+            const f = all.find(n => n.toLowerCase() === name.toLowerCase())
+            if (!f) return "one of: " + all.join(", ")
+            root.set("shell", "deskFace", f, false); return f
+        }
+        function mood(name: string): string {
+            const all = ["sky", "off", "rain", "snow", "petals", "fireflies"]
+            if (!all.includes(name)) return "one of: " + all.join(", ")
+            root.set("shell", "mood", name, false); return name
+        }
+    }
+
     // ── battery saver ──
     function setSaver(on) {
         if (on === saver) return
@@ -102,6 +118,7 @@ Singleton {
                     next.restoreMonitors = mons.map(m => rule(m, m.refreshRate))
                 } else {
                     delete next.saverMonitors
+                    delete next.saverByItself
                     restore.rules = next.restoreMonitors ?? back
                     delete next.restoreMonitors
                     restore.restart()
@@ -119,8 +136,17 @@ Singleton {
     }
     Connections {
         target: UPower
-        function onOnBatteryChanged() { if (root.saverAuto) root.setSaver(UPower.onBattery) }
+        function onOnBatteryChanged() { root.autoSaver() }
     }
+    // follow the charger
+    function autoSaver() {
+        if (!saverAuto) return
+        if (UPower.onBattery && !saver) { setSaver(true); set("", "saverByItself", true, false) }
+        else if (!UPower.onBattery && saver) setSaver(false)
+    }
+    // logging in on AC after shutting down on battery: there's no change to react to.
+    // Only undoes a saver that came on by itself, not one picked by hand.
+    Timer { interval: 4000; running: true; onTriggered: if (root.data.saverByItself === true) root.autoSaver() }
 
     // ── wallpaper slideshow ──
     readonly property int slideMinutes: get("slideshow", "minutes", 0)

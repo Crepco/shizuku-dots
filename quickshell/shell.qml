@@ -1,9 +1,6 @@
-// Shizuku Quickshell — entry point
-// Phase 1+2: bar
-// Phase 3: notifications
-// Phase 4: launcher
-// Phase 5: lockscreen
-// Phase 6: OSD
+// Shizuku Quickshell — entry point.
+// The parts at the top are shared; the two blocks at the bottom are the rices
+// (Rice.qml), and only the one in use is loaded.
 
 import QtQuick
 import Quickshell
@@ -21,6 +18,11 @@ import "polkit"
 import "modes"
 import "keys"
 import "notes"
+import "capture"
+import "switcher"
+import "stage"
+import "sora"
+import "." as Theme
 
 ShellRoot {
     Background {}
@@ -34,10 +36,30 @@ ShellRoot {
     Clipboard {}
     Notes {}
     Settings {}
-    Bar {}
-    PopupList {}
+    Hush {}
+    Capture {}
+    Print {}
+    Pins {}
+    RecFrame {}
+    Switcher {}
+    Stage {}
     Launcher {}
     LockScreen {}
-    Osd {}
     ControlPanels {}
+    OsdKeys {}
+    RiceTransition {}
+    RicePicker {}
+
+    LazyLoader {
+        active: !Theme.Rice.sora
+        component: Scope {
+            Bar {}
+            PopupList {}
+            Osd {}
+        }
+    }
+    LazyLoader {
+        active: Theme.Rice.sora
+        component: Sora {}
+    }
 }

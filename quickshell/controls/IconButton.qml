@@ -9,11 +9,13 @@ Rectangle {
     property bool filled: false
     property int size: 34
     property bool spinning: false
+    property bool glass: false      // on a picture: darker, fills with the accent on hover
     signal tapped()
 
     implicitWidth: size; implicitHeight: size
     radius: size / 2
-    color: filled ? Theme.Shizuku.alpha(accent, ma.containsMouse ? 0.30 : 0.18)
+    color: glass ? (ma.containsMouse ? accent : Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.74))
+         : filled ? Theme.Shizuku.alpha(accent, ma.containsMouse ? 0.30 : 0.18)
          : ma.containsMouse ? Theme.Shizuku.surface : Theme.Shizuku.surfaceAlt
     Behavior on color { ColorAnimation { duration: 140 } }
     scale: ma.pressed ? 0.92 : 1
@@ -28,7 +30,8 @@ Rectangle {
             from: 0; to: 360; duration: 900; loops: Animation.Infinite
             onRunningChanged: if (!running) glyph.rotation = 0
         }
-        color: root.filled || ma.containsMouse ? root.accent : Theme.Shizuku.alpha(root.accent, 0.72)
+        color: root.glass ? (ma.containsMouse ? Theme.Shizuku.bg : root.accent)
+             : root.filled || ma.containsMouse ? root.accent : Theme.Shizuku.alpha(root.accent, 0.72)
         Behavior on color { ColorAnimation { duration: 140 } }
         font.family: Theme.Fonts.mono
         font.pixelSize: Math.round(root.size * 0.45)

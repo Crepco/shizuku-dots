@@ -28,6 +28,7 @@ Scope {
     readonly property var pages: [
         { id: "wallpapers", name: "Wallpapers", icon: "\u{F02E9}", group: "Look" },
         { id: "appearance", name: "Appearance", icon: "\u{F03D8}", group: "Look" },
+        { id: "desktop",    name: "Desktop",    icon: "\u{F0954}", group: "Look" },
         { id: "look",       name: "Windows",    icon: "\u{F05B2}", group: "Look" },
         { id: "cursor",     name: "Cursor",     icon: "\u{F01BF}", group: "Look" },
         { id: "sound",      name: "Sound",      icon: "\u{F057E}", group: "System" },
@@ -39,9 +40,9 @@ Scope {
         { id: "displays",   name: "Displays",   icon: "\u{F0379}", group: "Power" },
         { id: "idle",       name: "Lock & sleep", icon: "\u{F04B2}", group: "Power" },
         { id: "about",      name: "About",      icon: "\u{F02FD}", group: "Power" }
-    ]
+    ].filter(p => !(Theme.Rice.sora && p.id === "desktop"))      // Sora keeps its empty desktop empty
     readonly property var current: pages.find(p => p.id === page) ?? pages[0]
-    readonly property real slant: 0.32     // same lean as the wallpaper picker
+    readonly property real slant: Theme.Shizuku.lean     // same lean as the wallpaper picker
 
     LazyLoader {
         active: root.open
@@ -84,9 +85,10 @@ Scope {
                         x: 22; y: 16
                         width: parent.width - 40
                         height: 96
-                        Item {
+                        ClippingRectangle {
                             anchors.fill: parent
-                            clip: true
+                            color: "transparent"
+                            radius: Theme.Rice.sora ? 12 : 0
                             transform: Matrix4x4 {
                                 matrix: Qt.matrix4x4(1, -root.slant * 0.35, 0, root.slant * 0.35 * hero.height / 2,
                                                      0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
@@ -106,7 +108,7 @@ Scope {
                                     GradientStop { position: 1.0; color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.85) }
                                 }
                             }
-                            Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.35) }
+                            Rectangle { anchors.fill: parent; radius: Theme.Rice.sora ? 12 : 0; color: "transparent"; border.width: 1; border.color: Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.35) }
                         }
                     }
 
@@ -141,7 +143,7 @@ Scope {
                         y: hero.y + hero.height + 2
                         spacing: -2
                         Text {
-                            text: "Shizuku"
+                            text: Theme.Rice.sora ? "Sora" : "Shizuku"
                             color: Theme.Shizuku.fg
                             font.family: Theme.Fonts.family
                             font.pixelSize: 21
@@ -174,12 +176,12 @@ Scope {
                             Item {
                                 id: marker
                                 readonly property Item target: navRep.count, navRep.itemAt(root.pages.indexOf(root.current))
-                                x: 14; width: nav.width - 28; height: 36
-                                y: target ? target.y + target.height - 36 : 0
+                                x: 14; width: nav.width - 28; height: 35
+                                y: target ? target.y + target.height - 35 : 0
                                 Behavior on y { NumberAnimation { duration: 280; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
                                 Rectangle {
                                     anchors.fill: parent
-                                    radius: 6
+                                    radius: Theme.Rice.sora ? 10 : 6
                                     antialiasing: true
                                     color: Theme.Shizuku.peach
                                     transform: Matrix4x4 {
@@ -202,7 +204,7 @@ Scope {
                                         readonly property bool here: root.page === modelData.id
                                         readonly property bool firstOfGroup: index === 0 || root.pages[index - 1].group !== modelData.group
                                         width: navCol.width
-                                        height: 36 + (firstOfGroup && index > 0 ? 16 : 0)
+                                        height: 35 + (firstOfGroup && index > 0 ? 16 : 0)
 
                                         // a tiny group label between groups
                                         Text {
@@ -211,13 +213,13 @@ Scope {
                                             text: item.modelData.group.toUpperCase()
                                             color: Theme.Shizuku.alpha(Theme.Shizuku.muted, 0.8)
                                             font.family: Theme.Fonts.family
-                                            font.pixelSize: 9
+                                            font.pixelSize: 10
                                             font.weight: Font.Black
                                             font.letterSpacing: 1.6
                                         }
                                         Item {
                                             anchors.bottom: parent.bottom
-                                            width: parent.width; height: 36
+                                            width: parent.width; height: 35
                                             Rectangle {
                                                 anchors { fill: parent; leftMargin: 14; rightMargin: 14 }
                                                 radius: 8
@@ -262,6 +264,7 @@ Scope {
                             Rectangle {
                                 required property string modelData
                                 width: 20; height: 12
+                                radius: Theme.Rice.sora ? 4 : 0
                                 color: Theme.Shizuku[modelData]
                                 border.width: modelData === "bg" ? 1 : 0
                                 border.color: Theme.Shizuku.borderMid
@@ -294,7 +297,7 @@ Scope {
                     Loader {
                         id: loader
                         anchors { fill: parent; leftMargin: 30; rightMargin: 30; topMargin: 26; bottomMargin: 20 }
-                        sourceComponent: ({ appearance: appearanceC, look: lookC, sound: soundC, network: networkC,
+                        sourceComponent: ({ appearance: appearanceC, desktop: desktopC, look: lookC, sound: soundC, network: networkC,
                                             input: inputC, cursor: cursorC, keys: keysC, apps: appsC, battery: batteryC,
                                             displays: displaysC, idle: idleC, about: aboutC })[root.page] ?? wallpapersC
                         // each page rises in
@@ -310,6 +313,7 @@ Scope {
 
             Component { id: wallpapersC; WallpapersPage {} }
             Component { id: appearanceC; AppearancePage {} }
+            Component { id: desktopC; DesktopPage {} }
             Component { id: keysC; KeybindsPage {} }
             Component { id: lookC; LookPage {} }
             Component { id: soundC; SoundPage {} }
