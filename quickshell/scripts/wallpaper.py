@@ -7,6 +7,8 @@
   wallpaper.py remove <path>   move one to the bin
   wallpaper.py apply           re-push the current colours to every app
   wallpaper.py mode [dark|light|toggle]   switch light / dark (no arg: print it)
+  wallpaper.py flavour <name>  soft, deep, rich, mono, duo, second or tonal (flavours: list them)
+  wallpaper.py rice <file> <dark|light> <flavour>   all three at once
   wallpaper.py cursor          rebuild the cursor from Settings → Cursor
 
 Wallpapers live in ~/Pictures/wallpapers (images, .gif, .mp4/.webm/.mkv/.mov).
@@ -178,7 +180,7 @@ def hmix(a, b, t):
 @__import__("functools").lru_cache(maxsize=8)
 def sample(still: Path):
     """Quantise to a handful of colours → [(weight, L, C, H)] in OKLCH."""
-    r = run("magick", str(still), "-resize", "240x240^", "-colors", "16", "-format", "%c", "histogram:info:-")
+    r = run("magick", str(still), "-resize", "240x240^", "-colors", "16", "-depth", "8", "-format", "%c", "histogram:info:-")
     cols, total = [], 0
     for line in r.stdout.splitlines():
         m = re.search(r"(\d+):\s*\(\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)", line)
@@ -247,6 +249,11 @@ def palette(still: Path, mode: str = "dark") -> dict:
     def sem(hue, L=0.76, Cm=1.0):
         return oklch(L, clamp(ac * Cm, 0.07, 0.11), hmix(hue, ph, 0.25))
 
+    # red means "look here": when the accent is pinkish itself, red has to be deeper
+    # and more colourful than it, or a warning looks like any other highlight
+    def alert(near, far):
+        return oklch(near, 0.130, 22) if hdist(ph, 18) < 45 else sem(18, far)
+
     c = {
         # tinted dark ramp
         "bg":         oklch(0.205, bc, bh),
@@ -257,7 +264,7 @@ def palette(still: Path, mode: str = "dark") -> dict:
         # text: near-white with a breath of the primary, dim text leans to the base
         "fg":         oklch(0.930, 0.022, ph),
         "fgDim":      oklch(0.780, 0.030, hmix(bh, ph, 0.4)),
-        "muted":      oklch(0.620, 0.038, bh),
+        "muted":      oklch(0.670, 0.036, bh),
         # accents
         "peach":      oklch(0.780, ac, ph),
         "peachHi":    oklch(0.870, ac * 0.80, ph),
@@ -266,7 +273,7 @@ def palette(still: Path, mode: str = "dark") -> dict:
         "mauve":      oklch(0.760, sc * 0.80, hmix(ph, sh, 0.5)),
         "purple":     oklch(0.720, tc * 0.85, hmix(sh, th, 0.5)),
         # semantic
-        "rose":       sem(18, 0.70),
+        "rose":       alert(0.67, 0.70),
         "sage":       sem(150, 0.78),
         "gold":       sem(85, 0.84),
         "teal":       sem(195, 0.78),
@@ -285,6 +292,9 @@ def _light(bh, bc, ph, ac, sh, sc, th, tc) -> dict:
     def sem(hue, L=0.58, Cm=1.0):
         return oklch(L, clamp(ac * Cm, 0.08, 0.12), hmix(hue, ph, 0.25))
 
+    def alert(near, far):      # see palette()
+        return oklch(near, 0.150, 22) if hdist(ph, 18) < 45 else sem(18, far)
+
     c = {
         # warm-paper ramp, tinted with the shadow hue
         "bg":         oklch(0.965, bc * 0.55, bh),
@@ -295,7 +305,7 @@ def _light(bh, bc, ph, ac, sh, sc, th, tc) -> dict:
         # text: deep and tinted, never pure black
         "fg":         oklch(0.300, 0.035, hmix(bh, ph, 0.3)),
         "fgDim":      oklch(0.450, 0.035, hmix(bh, ph, 0.4)),
-        "muted":      oklch(0.580, 0.035, bh),
+        "muted":      oklch(0.535, 0.035, bh),
         # accents
         "peach":      oklch(0.600, ac, ph),
         "peachHi":    oklch(0.530, ac, ph),
@@ -304,7 +314,7 @@ def _light(bh, bc, ph, ac, sh, sc, th, tc) -> dict:
         "mauve":      oklch(0.580, sc * 0.85, hmix(ph, sh, 0.5)),
         "purple":     oklch(0.540, tc * 0.90, hmix(sh, th, 0.5)),
         # semantic
-        "rose":       sem(18, 0.56),
+        "rose":       alert(0.52, 0.56),
         "sage":       sem(150, 0.58),
         "gold":       sem(85, 0.64),
         "teal":       sem(195, 0.58),
@@ -316,6 +326,109 @@ def _light(bh, bc, ph, ac, sh, sc, th, tc) -> dict:
                  c["borderMid"], deep(18, 0.48), deep(150, 0.50), deep(85, 0.56), deep(255, 0.45),
                  oklch(0.50, sc * 0.9, hmix(ph, sh, 0.5)), deep(195, 0.50), c["fg"]]
     return c
+
+
+# ────────────────────────────── flavours ──────────────────────────────
+# The same wallpaper colours, worn differently. Chosen in Settings → Appearance.
+
+FLAVOURS = ("soft", "deep", "rich", "mono", "duo", "second", "tonal")
+FLAVOUR_FILE = CACHE / "flavour"
+BASES = ("bg", "surfaceAlt", "surface", "border", "borderMid")
+ACCENTS = ("peach", "peachHi", "cream", "slateBlue", "mauve", "purple")
+
+
+def get_flavour() -> str:
+    try:
+        name = FLAVOUR_FILE.read_text().strip()
+        return name if name in FLAVOURS else "soft"
+    except OSError:
+        return "soft"
+
+
+def flavoured(c: dict, name: str, mode: str) -> dict:
+    if name == "soft":
+        return c
+    lch = lambda h: rgb_to_oklch(*(int(h.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+    old, c = c, dict(c)
+    P, S = lch(old["peach"]), lch(old["cream"])
+
+    def each(keys, f):
+        for k in keys:
+            if k in c:
+                c[k] = oklch(*f(*lch(c[k])))
+
+    if name == "deep":            # nearly black (or nearly white), so the accents carry it
+        if mode == "light":
+            each(BASES, lambda L, C, H: (min(0.992, L + 0.028), C * 0.45, H))
+        else:
+            each(BASES, lambda L, C, H: (L * 0.86 - 0.045, C * 0.80, H))
+    elif name == "rich":          # more colour, no more light
+        each(ACCENTS, lambda L, C, H: (L - 0.02, C * 1.42, H))
+        each(BASES, lambda L, C, H: (L, C * 1.45, H))
+    elif name == "mono":          # one hue and hardly any of it
+        each(ACCENTS, lambda L, C, H: (L, 0.028, P[2]))
+        each(BASES + ("fg", "fgDim", "muted"), lambda L, C, H: (L, min(C, 0.008), P[2]))
+    elif name == "duo":           # two colours: the wallpaper's own and the one facing it
+        far = (P[2] + 180) % 360
+        each(("cream", "slateBlue"), lambda L, C, H: (L, max(0.05, P[1] * 0.85), far))
+        each(("mauve", "purple"), lambda L, C, H: (L, P[1] * 0.8, P[2]))
+    elif name == "second":        # the runner-up leads
+        L = P[0]
+        c["peach"] = oklch(L, max(S[1], 0.07), S[2])
+        c["peachHi"] = oklch(lch(old["peachHi"])[0], max(S[1], 0.07) * 0.8, S[2])
+        c["cream"] = oklch(S[0], P[1] * 0.9, P[2])
+    elif name == "tonal":         # surfaces are deep tones of the picture's own shade, accents pale tints of its lead
+        H = P[2]
+        T = min(P[1], 0.10)
+        B = lch(old["bg"])[2]
+        tone = lambda L, k: oklch(L, 0.10 * k, B)
+        if mode == "light":
+            # a grey morning rather than white paper: this frame is always on screen
+            for k, L, q in (("bg", 0.893, 0.17), ("surfaceAlt", 0.858, 0.23), ("surface", 0.818, 0.29),
+                            ("border", 0.765, 0.34), ("borderMid", 0.620, 0.42),
+                            ("fg", 0.250, 0.34), ("fgDim", 0.380, 0.38), ("muted", 0.465, 0.38)):
+                c[k] = tone(L, q)
+            c["peach"], c["peachHi"] = oklch(0.460, max(T, 0.085), H), oklch(0.395, max(T, 0.085), H)
+        else:
+            for k, L, q in (("bg", 0.186, 0.26), ("surfaceAlt", 0.232, 0.33), ("surface", 0.286, 0.40),
+                            ("border", 0.362, 0.42), ("borderMid", 0.510, 0.44),
+                            ("fg", 0.925, 0.16), ("fgDim", 0.785, 0.28), ("muted", 0.650, 0.34)):
+                c[k] = tone(L, q)
+            c["peach"], c["peachHi"] = oklch(0.815, T * 0.92, H), oklch(0.885, T * 0.70, H)
+    # terminals follow the accents
+    if "ansi" in c:
+        a = list(c["ansi"])
+        a[0], a[5], a[7], a[8], a[15] = c["surface"], c["mauve"], c["fgDim"], c["borderMid"], c["fg"]
+        c["ansi"] = a
+    return c
+
+
+def cmd_flavours():
+    """Every flavour of the wallpaper in use, for the tiles in Settings."""
+    wall = Path(json.loads(THEME.read_text())["wallpaper"])
+    base = entry(wall, load_index(), "soft")
+    out = {n: flavoured(base["colors"], n, base["mode"]) for n in FLAVOURS}
+    print(json.dumps({"current": get_flavour(), "flavours": [{"id": n, "colors": out[n]} for n in FLAVOURS]}))
+
+
+def cmd_flavour(name):
+    if name not in FLAVOURS:
+        sys.exit("flavour must be one of: " + ", ".join(FLAVOURS))
+    CACHE.mkdir(parents=True, exist_ok=True)
+    FLAVOUR_FILE.write_text(name + "\n")
+    cmd_set(json.loads(THEME.read_text())["wallpaper"])
+
+
+def cmd_rice(path, mode, flavour):
+    """Wallpaper, light/dark and flavour in one go (quickshell/Rice.qml switching rices)."""
+    if mode not in ("dark", "light") or flavour not in FLAVOURS:
+        sys.exit("usage: rice <wallpaper> <dark|light> <" + "|".join(FLAVOURS) + ">")
+    if not Path(path).expanduser().exists():          # the picture was deleted since: keep the one on screen
+        path = json.loads(THEME.read_text())["wallpaper"]
+    CACHE.mkdir(parents=True, exist_ok=True)
+    MODE_FILE.write_text(mode + "\n")
+    FLAVOUR_FILE.write_text(flavour + "\n")
+    cmd_set(path)
 
 
 # ─────────────────────────────── index ────────────────────────────────
@@ -341,15 +454,15 @@ def fixed_palette(p: Path, mode: str):
         return None
 
 
-def entry(p: Path, index: dict) -> dict:
-    """Index entry with "colors" set for the current light/dark mode."""
+def entry(p: Path, index: dict, flavour: str = None) -> dict:
+    """Index entry with "colors" set for the current light/dark mode and flavour."""
     mode = get_mode()
     e = _entry(p, index)
     colors = fixed_palette(p, mode) or (e["colorsLight"] if mode == "light" else e["colors"])
-    return {**e, "colors": colors, "mode": mode}
+    return {**e, "colors": flavoured(colors, flavour or get_flavour(), mode), "mode": mode}
 
 
-PALETTE_VERSION = 4   # bump when palette() changes so cached colours are rebuilt
+PALETTE_VERSION = 5   # bump when palette() changes so cached colours are rebuilt
 
 
 def _entry(p: Path, index: dict) -> dict:
@@ -370,14 +483,21 @@ def _entry(p: Path, index: dict) -> dict:
     return e
 
 
+def save_index(index):
+    tmp = INDEX.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(index))
+    tmp.replace(INDEX)          # atomic: another run may be reading it
+
+
 def cmd_list():
     THUMBS.mkdir(parents=True, exist_ok=True)
+    WALL_DIR.mkdir(parents=True, exist_ok=True)
     index = load_index()
     files = sorted((p for p in WALL_DIR.iterdir() if p.is_file() and kind_of(p)), key=lambda p: p.name.lower())
     out = [entry(p, index) for p in files]
     live = {e["key"] for e in out}
     index = {k: v for k, v in index.items() if k in live}
-    INDEX.write_text(json.dumps(index))
+    save_index(index)
     print(json.dumps(out))
 
 
@@ -416,7 +536,10 @@ def strip(c):
 def apply_hypr(c):
     active = f'{{ colors = {{ "rgba({strip(c["peach"])}ff)", "rgba({strip(c["cream"])}ff)", "rgba({strip(c["slateBlue"])}ff)" }}, angle = 45 }}'
     inactive = f'"rgba({strip(c["border"])}55)"'
-    lua = f"hl.config({{ general = {{ col = {{ active_border = {active}, inactive_border = {inactive} }} }} }})"
+    # the Sora rice (quickshell/Rice.qml) has a single quiet colour instead of the gradient
+    lua = ("local ok, p = pcall(dofile, os.getenv(\"HOME\") .. \"/.config/hypr/prefs.lua\")\n"
+           "local sora = ok and type(p) == \"table\" and p.shell and p.shell.rice == \"sora\"\n"
+           f"hl.config({{ general = {{ col = {{ active_border = sora and \"rgba({strip(c['peach'])}cc)\" or {active}, inactive_border = sora and \"rgba({strip(c['border'])}88)\" or {inactive} }} }} }})")
     HYPR.write_text("-- generated by quickshell/scripts/wallpaper.py\n" + lua + "\n")
     run("hyprctl", "eval", lua)
 
@@ -921,8 +1044,9 @@ def cmd_set(path):
         sys.exit(f"not a wallpaper: {p}")
     index = load_index()
     e = entry(p, index)
-    INDEX.write_text(json.dumps(index))
-    theme = {"wallpaper": e["path"], "kind": e["kind"], "still": e["still"], "mode": e["mode"], "colors": e["colors"]}
+    save_index(index)
+    theme = {"wallpaper": e["path"], "kind": e["kind"], "still": e["still"], "mode": e["mode"],
+             "flavour": get_flavour(), "colors": e["colors"]}
     tmp = THEME.with_suffix(".tmp")
     tmp.write_text(json.dumps(theme, indent=2))
     tmp.replace(THEME)          # atomic: Quickshell's file watcher never sees half a file
@@ -951,14 +1075,32 @@ def cmd_apply():
     apply_all(json.loads(THEME.read_text())["colors"])
 
 
+def one_at_a_time():
+    """Wait for any other run that writes themes: two at once (a quick light/dark
+    flip, the slideshow during a cursor change) would fight over the same files."""
+    import fcntl
+    CACHE.mkdir(parents=True, exist_ok=True)
+    lock = open(CACHE / "apply.lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    return lock          # held until the process ends
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
+    if a[:1] in (["set"], ["mode"], ["flavour"], ["rice"], ["apply"], ["cursor"]) and a != ["mode"]:
+        _lock = one_at_a_time()
     if a[:1] == ["list"]:
         cmd_list()
     elif a[:1] == ["set"] and len(a) == 2:
         cmd_set(a[1])
     elif a[:1] == ["mode"] and len(a) <= 2:
         cmd_mode(a[1] if len(a) == 2 else None)
+    elif a == ["flavours"]:
+        cmd_flavours()
+    elif a[:1] == ["flavour"] and len(a) == 2:
+        cmd_flavour(a[1])
+    elif a[:1] == ["rice"] and len(a) == 4:
+        cmd_rice(*a[1:])
     elif a[:1] == ["add"] and len(a) > 1:
         cmd_add(a[1:])
     elif a[:1] == ["remove"] and len(a) == 2:

@@ -13,6 +13,7 @@ Singleton {
 
     property var monitors: []
     property var previous: null      // layout to go back to while on trial
+    property var trial: null         // the layout being tried
     property int countdown: 0
     property string error: ""
 
@@ -70,7 +71,8 @@ Singleton {
         const minX = Math.min(...layout.map(m => m.x)), minY = Math.min(...layout.map(m => m.y))
         if (!previous) previous = monitors
         countdown = 10
-        send(layout.map(m => Object.assign({}, m, { x: m.x - minX, y: m.y - minY })))
+        trial = layout.map(m => Object.assign({}, m, { x: m.x - minX, y: m.y - minY }))
+        send(trial)
     }
 
     function change(name, props) {
@@ -94,7 +96,8 @@ Singleton {
         if (!previous) return
         previous = null
         countdown = 0
-        saved.setText("-- written by the Displays page (quickshell/Displays.qml)\n" + lua(monitors) + "\n")
+        // the tried layout, as `monitors` can still be the old one half a second after a change
+        saved.setText("-- written by the Displays page (quickshell/Displays.qml)\n" + lua(error ? monitors : trial) + "\n")
     }
 
     function revert() {

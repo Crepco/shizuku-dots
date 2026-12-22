@@ -8,19 +8,6 @@ import "../" as Theme
 Scope {
     id: root
 
-    NotificationServer {
-        id: server
-        keepOnReload: false
-        bodySupported: true
-        bodyMarkupSupported: true
-        bodyHyperlinksSupported: true
-        bodyImagesSupported: true
-        imageSupported: true
-        actionsSupported: true
-        persistenceSupported: true
-        onNotification: (notif) => { notif.tracked = true; Theme.Notifs.push(notif) }
-    }
-
     Variants {
         model: Quickshell.screens
 
@@ -38,18 +25,20 @@ Scope {
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             // Only the stacked cards accept clicks; everywhere else passes through.
-            mask: Region { item: stack }
+            mask: Region { item: stack.visible ? stack : null }
 
             ColumnLayout {
                 id: stack
-                visible: !Theme.Controls.dnd
+                visible: !Theme.Controls.dnd && Theme.Controls.open !== "inbox"      // the inbox lists them already
                 anchors.top: parent.top
                 anchors.right: parent.right
                 spacing: 8
                 width: 360
 
                 Repeater {
-                    model: server.trackedNotifications.values
+                    // the model itself, not .values: an array would rebuild every popup
+                    // (and restart its countdown) each time one comes or goes
+                    model: Theme.Notifs.live
 
                     delegate: Popup {
                         required property var modelData

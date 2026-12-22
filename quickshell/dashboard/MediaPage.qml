@@ -1,14 +1,14 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import Quickshell.Widgets
 import Quickshell.Services.Mpris
 import "../" as Theme
 
 // Media tab: round album art spinning inside the cava ring on the left; in the middle the player, two lines of
 // synced lyrics, title · artist, a seek bar and the controls; on the right the
-// little dancer (she dances while music plays). Lyrics come from the `lyrics`
+// little dancer (click her for the next one). The record, or the corner button,
+// opens the full-screen stage. Lyrics come from the `lyrics`
 // command (bin/lyrics --json: a .lrc beside local music, else lrclib.net).
 Item {
     id: root
@@ -21,62 +21,11 @@ Item {
     readonly property var player: Theme.Media.player
     readonly property bool playing: Theme.Media.playing
 
-    // ── lyrics ──
+    // ── lyrics (Lyrics.qml fetches and follows them) ──
     property bool showLyrics: true
-    property var lines: []          // [[seconds, text], ...]
-    property string lyricsKey: ""   // which song `lines` belong to
-    property bool lyricsLoading: false
-    property int idx: -1
-    readonly property string songKey: player && player.trackTitle
-        ? [player.trackArtist, player.trackTitle, Math.round(Theme.Media.length)].join("\n") : ""
-    onSongKeyChanged: { lines = []; idx = -1; fetchLyrics() }
-    Component.onCompleted: fetchLyrics()
-
-    function fetchLyrics() {
-        if (!player || !player.trackTitle || songKey === lyricsKey || fetcher.running) return
-        fetcher.want = songKey
-        fetcher.command = [Quickshell.shellDir + "/../bin/lyrics", "--json",
-            player.trackArtist || "", player.trackTitle || "", player.trackAlbum || "",
-            String(Math.round(Theme.Media.length)), String(player.metadata?.["xesam:url"] ?? "")]
-        lyricsLoading = true
-        fetcher.running = true
-    }
-    Process {
-        id: fetcher
-        property string want: ""
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let d = { lines: [] }
-                try { d = JSON.parse(text) } catch (e) {}
-                root.lines = d.lines || []
-                root.lyricsKey = fetcher.want
-                root.idx = -1
-            }
-        }
-        onExited: {
-            root.lyricsLoading = false
-            if (fetcher.want !== root.songKey) Qt.callLater(root.fetchLyrics)   // the song changed meanwhile
-        }
-    }
-    // follow the song (MPRIS position is estimated on read)
-    Timer {
-        interval: 120; repeat: true
-        running: root.lines.length > 0 && root.lyricsKey === root.songKey && root.visible
-        onTriggered: {
-            const pos = root.player.position
-            const L = root.lines
-            let i = -1
-            for (let k = 0; k < L.length && L[k][0] <= pos + 0.15; k++) i = k
-            root.idx = i
-        }
-    }
-    readonly property bool haveLyrics: lines.length > 0 && lyricsKey === songKey
-    readonly property string curLine: !haveLyrics ? "" : idx < 0 ? "♪" : (lines[idx][1] || "♪")
-    readonly property string nextLine: {
-        if (!haveLyrics) return ""
-        for (let j = idx + 1; j < lines.length; j++) if (lines[j][1] !== "") return lines[j][1]
-        return ""
-    }
+    readonly property bool haveLyrics: Theme.Lyrics.have
+    Component.onCompleted: Theme.Lyrics.tab = true
+    Component.onDestruction: Theme.Lyrics.tab = false
 
     // the player's app icon (Spotify, Brave…)
     function appIcon(p) {
@@ -86,9 +35,13 @@ Item {
         return e ? Quickshell.iconPath(e.icon, true) : ""
     }
 
+    // the tab is lit by the album art
+    ArtGlow { anchors.fill: parent }
+
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 0
+        anchors.leftMargin: 6
+        anchors.rightMargin: 16
         spacing: 20
 
         // ── round album art, spinning like a record inside the visualizer ──
@@ -115,7 +68,7 @@ Item {
                         width: 4
                         height: 4 + parent.v * 40
                         radius: 2
-                        color: Qt.tint(Theme.Shizuku.peach, Theme.Shizuku.alpha(Theme.Shizuku.cream, parent.bi / Math.max(1, viz.n)))
+                        color: Qt.tint(Theme.Media.accent, Theme.Shizuku.alpha(Theme.Shizuku.cream, parent.bi / Math.max(1, viz.n)))
                         opacity: 0.45 + parent.v * 0.55
                     }
                 }
@@ -126,6 +79,7 @@ Item {
                 anchors.centerIn: parent
                 width: viz.artR * 2 + 12; height: width
                 thickness: 3
+                accent: Theme.Media.accent
                 value: Theme.Media.progress
                 track: Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.08)
             }
@@ -150,6 +104,7 @@ Item {
                     font.pixelSize: 48
                 }
                 // spindle
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Theme.Controls.stageRequested() }
                 Rectangle {
                     anchors.centerIn: parent
                     width: 18; height: 18; radius: 9
@@ -205,8 +160,8 @@ Item {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         text: !root.showLyrics ? (Theme.Media.album || "")
-                            : root.haveLyrics ? root.curLine
-                            : root.lyricsLoading ? "looking for lyrics…"
+                            : root.haveLyrics ? Theme.Lyrics.current
+                            : Theme.Lyrics.loading ? "looking for lyrics…"
                             : root.player?.trackTitle ? "no synced lyrics" : "nothing playing"
                         color: root.haveLyrics && root.showLyrics ? Theme.Shizuku.fg : Theme.Shizuku.muted
                         font.family: Theme.Fonts.mono
@@ -222,7 +177,7 @@ Item {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         visible: root.showLyrics && root.haveLyrics
-                        text: root.nextLine
+                        text: Theme.Lyrics.next
                         color: Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.45)
                         font.family: Theme.Fonts.mono
                         font.pixelSize: Theme.Fonts.sizeSm
@@ -272,7 +227,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width; height: 3; radius: 2
                         color: Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.1)
-                        Rectangle { width: parent.width * seek.frac; height: parent.height; radius: 2; color: Theme.Shizuku.peach }
+                        Rectangle { width: parent.width * seek.frac; height: parent.height; radius: 2; color: Theme.Media.accent }
                     }
                     Rectangle {      // the playhead: a short upright bar
                         x: seek.frac * (seek.width - width)
@@ -301,6 +256,7 @@ Item {
                 Layout.topMargin: 8
                 spacing: 8
                 Item { Layout.fillWidth: true }
+                Btn { glyph: "\u{F0293}"; onTapped: Theme.Controls.stageRequested() }
                 Btn { glyph: "\u{F036C}"; on: root.showLyrics; hint: "lyrics"; onTapped: root.showLyrics = !root.showLyrics }
                 Btn {
                     glyph: "󰒝"
@@ -355,7 +311,8 @@ Item {
                             function set(x) { root.player.volume = Math.min(1, Math.max(0, (x - 6) / vol.width)) }
                             onPressed: m => set(m.x)
                             onPositionChanged: m => { if (pressed) set(m.x) }
-                            onWheel: w => root.player.volume = Math.min(1, Math.max(0, vol.v + (w.angleDelta.y > 0 ? 0.05 : -0.05)))
+                            Theme.WheelSteps { id: volFine; unit: 24 }
+                            onWheel: w => { const n = volFine.take(w); if (n) root.player.volume = Math.min(1, Math.max(0, vol.v + n / 100)) }
                         }
                     }
                     Text {
@@ -402,23 +359,14 @@ Item {
                 }
             }
 
-            // the dancer: dances while music plays, holds her pose when paused
-            // (frames in one PNG sheet: 16 across, 40 ms each; assets/dancer.png)
-            AnimatedSprite {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: 6
-                width: 123 * 1.1; height: 96 * 1.1
-                source: "../assets/dancer.png"
-                frameWidth: 123
-                frameHeight: 96
-                frameCount: 298
-                frameDuration: 40
-                interpolate: false
-                running: root.playing
-                smooth: true
-                opacity: root.playing ? 1 : 0.6
-                Behavior on opacity { NumberAnimation { duration: 400 } }
+            // the dancer; click for the next one of the crew
+            Theme.Dancer {
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 78 }
+                who: Theme.Prefs.get("shell", "mediaDancer", "shigure")
+                size: 116
+                shadow: true
+                hop: 8
+                onClicked: Theme.Prefs.set("shell", "mediaDancer", Theme.Crew.after(who), false)
             }
         }
     }

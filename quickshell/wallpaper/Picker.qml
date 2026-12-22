@@ -16,7 +16,13 @@ Scope {
     property var walls: []
     property bool loading: false
 
-    function toggle() { open ? close() : show() }
+    // the Sora rice has its strip in the launcher
+    function toggle() {
+        if (!Theme.Rice.sora) { open ? close() : show(); return }
+        if (Theme.Controls.open === "launcher") { Theme.Controls.close(); return }
+        Theme.Controls.launchText = ">wallpaper "
+        Theme.Controls.show("launcher")
+    }
     function show() { open = true; refresh() }
     function close() { open = false }
     function refresh() { loading = walls.length === 0; lister.running = true }
@@ -51,7 +57,7 @@ Scope {
             color: "transparent"
 
             // ── geometry ──
-            readonly property real slant: 0.32          // horizontal shift per unit of height
+            readonly property real slant: Theme.Shizuku.lean          // horizontal shift per unit of height
             readonly property real bigW: Math.min(width * 0.42, 820)
             readonly property real bigH: bigW * 0.5
             readonly property real sideW: bigW * 0.42

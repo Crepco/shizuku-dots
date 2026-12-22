@@ -16,29 +16,11 @@ ColumnLayout {
     Component.onCompleted: Theme.Displays.refresh()
 
     // ── Header ──
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 10
-        IconButton { visible: root.showBack; icon: "\u{F004D}"; onTapped: Theme.Controls.go("main") }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-            Text {
-                text: "Displays"
-                color: Theme.Shizuku.fg
-                font.family: Theme.Fonts.family
-                font.pixelSize: Theme.Fonts.sizeLg
-                font.weight: Font.Bold
-            }
-            Text {
-                visible: root.mon !== null
-                text: root.mon ? root.mon.name + "  ·  " + root.mon.width + "×" + root.mon.height
-                                 + "  ·  " + Math.round(root.mon.refresh) + " Hz" : ""
-                color: Theme.Shizuku.muted
-                font.family: Theme.Fonts.family
-                font.pixelSize: Theme.Fonts.sizeSm - 1
-            }
-        }
+    PageHeader {
+        title: root.showBack ? "Displays" : root.mon?.name ?? "Screen"
+        showBack: root.showBack
+        subtitle: root.mon ? (root.showBack ? root.mon.name + "  ·  " : "") + root.mon.width + "×" + root.mon.height
+                             + "  ·  " + Math.round(root.mon.refresh) + " Hz" : ""
         IconButton { icon: "\u{F0450}"; onTapped: Theme.Displays.refresh() }
     }
 
@@ -47,8 +29,10 @@ ColumnLayout {
         id: stage
         Layout.fillWidth: true
         implicitHeight: 170
-        radius: 14
-        color: Theme.Shizuku.alpha(Theme.Shizuku.surfaceAlt, 0.6)
+        radius: 12
+        color: Theme.Shizuku.alpha(Theme.Shizuku.surface, 0.45)
+        border.width: 1
+        border.color: Theme.Shizuku.alpha(Theme.Shizuku.border, 0.55)
 
         readonly property real minX: Math.min(0, ...root.mons.map(m => m.x))
         readonly property real minY: Math.min(0, ...root.mons.map(m => m.y))
@@ -151,7 +135,7 @@ ColumnLayout {
     }
 
     // ── Rotation ──
-    Label { text: "ROTATION" }
+    Label { text: "Rotation" }
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
@@ -170,7 +154,7 @@ ColumnLayout {
     }
 
     // ── Refresh rate ──
-    Label { text: "REFRESH RATE" }
+    Label { text: "Refresh rate" }
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
@@ -187,7 +171,7 @@ ColumnLayout {
     }
 
     // ── Size ──
-    Label { text: "SIZE OF THINGS" }
+    Label { text: "Size of things" }
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
@@ -204,7 +188,7 @@ ColumnLayout {
     }
 
     // ── Position ──
-    Label { text: "POSITION"; visible: root.mons.length > 1 }
+    Label { text: "Position"; visible: root.mons.length > 1 }
     RowLayout {
         Layout.fillWidth: true
         visible: root.mons.length > 1
@@ -222,9 +206,8 @@ ColumnLayout {
     component Label: Text {
         color: Theme.Shizuku.muted
         font.family: Theme.Fonts.family
-        font.pixelSize: Theme.Fonts.sizeSm - 2
-        font.weight: Font.DemiBold
-        font.letterSpacing: 1.2
+        font.pixelSize: Theme.Fonts.sizeSm + 1
+        font.weight: Font.Bold
         Layout.bottomMargin: -6
     }
 
@@ -242,13 +225,13 @@ ColumnLayout {
         Layout.preferredWidth: 1
         implicitHeight: hasGlyph ? 66 : 48
         radius: 12
-        color: active ? Theme.Shizuku.peach : ma.containsMouse ? Theme.Shizuku.surface : Theme.Shizuku.surfaceAlt
+        color: active ? Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.15) : Theme.Shizuku.alpha(Theme.Shizuku.surface, ma.containsMouse ? 0.8 : 0.45)
         border.width: 1
-        border.color: active ? Theme.Shizuku.peach : Theme.Shizuku.alpha(Theme.Shizuku.border, 0.6)
+        border.color: active ? Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.75) : Theme.Shizuku.alpha(Theme.Shizuku.border, 0.55)
         scale: ma.pressed ? 0.95 : 1
         Behavior on color { ColorAnimation { duration: 160 } }
         Behavior on scale { NumberAnimation { duration: 100 } }
-        readonly property color ink: active ? Theme.Shizuku.bg : Theme.Shizuku.fg
+        readonly property color ink: active ? Theme.Shizuku.peach : Theme.Shizuku.fgDim
 
         Column {
             anchors.centerIn: parent
@@ -273,15 +256,15 @@ ColumnLayout {
                 color: tile.ink
                 font.family: Theme.Fonts.family
                 font.pixelSize: Theme.Fonts.sizeSm
-                font.weight: Font.DemiBold
+                font.weight: Font.ExtraBold
             }
             Text {
                 visible: tile.hint !== ""
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: tile.hint
-                color: tile.active ? Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.75) : Theme.Shizuku.muted
+                color: tile.active ? Theme.Shizuku.fgDim : Theme.Shizuku.muted
                 font.family: Theme.Fonts.family
-                font.pixelSize: Theme.Fonts.sizeSm - 3
+                font.pixelSize: Theme.Fonts.sizeSm - 1
             }
         }
         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tile.tapped() }

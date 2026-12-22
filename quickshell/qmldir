@@ -10,3 +10,11 @@ singleton Notifs 1.0 Notifs.qml
 singleton Displays 1.0 Displays.qml
 singleton Prefs 1.0 Prefs.qml
 singleton Distro 1.0 Distro.qml
+singleton Beat 1.0 Beat.qml
+singleton Lyrics 1.0 Lyrics.qml
+singleton OsdState 1.0 OsdState.qml
+singleton Crew 1.0 Crew.qml
+singleton Shots 1.0 Shots.qml
+singleton Timers 1.0 Timers.qml
+singleton Layouts 1.0 Layouts.qml
+singleton Rice 1.0 Rice.qml

@@ -23,7 +23,7 @@ Page {
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: 128
-        radius: 16
+        radius: 12
         color: Theme.Shizuku.alpha(Theme.Shizuku.surface, 0.42)
         border.width: 1
         border.color: Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.05)
@@ -72,7 +72,7 @@ Page {
                             antialiasing: true
                             color: lit ? page.tone : Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.08)
                             opacity: lit ? 0.55 + 0.45 * (index / 19) : 1
-                            transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.32, 0, 0.32 * 11, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+                            transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.32 * Theme.Shizuku.cut, 0, 0.32 * 11 * Theme.Shizuku.cut, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
                             Behavior on color { ColorAnimation { duration: 300 } }
                         }
                     }
@@ -86,7 +86,7 @@ Page {
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: 150
-        radius: 16
+        radius: 12
         color: Theme.Shizuku.alpha(Theme.Shizuku.surface, 0.42)
         border.width: 1
         border.color: Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.05)

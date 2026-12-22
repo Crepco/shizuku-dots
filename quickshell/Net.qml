@@ -60,19 +60,18 @@ Singleton {
     function disconnect(ssidName) { run(["nmcli", "connection", "down", "id", ssidName]) }
     function forget(ssidName)     { run(["nmcli", "connection", "delete", "id", ssidName]) }
 
-    // ── action runner (one at a time is plenty here) ──
-    property var _cb: null
-    function run(cmd, cb) {
-        _cb = cb || null
-        actionProc.command = cmd
-        actionProc.running = true
-    }
-    Process {
-        id: actionProc
-        onExited: (code) => {
-            const cb = root._cb; root._cb = null
-            if (cb) cb(code)
-            root.refresh(); root.listNetworks()
+    // ── action runner: a process per action, so a slow connect never swallows
+    //    the rescan or radio toggle that comes after it (or its own callback) ──
+    function run(cmd, cb) { action.createObject(root, { command: cmd, cb: cb ?? null, running: true }) }
+    Component {
+        id: action
+        Process {
+            property var cb: null
+            onExited: code => {
+                if (cb) cb(code)
+                root.refresh(); root.listNetworks()
+                destroy()
+            }
         }
     }
     Timer { id: rescanDone; interval: 2500; onTriggered: { root.scanning = false; root.listNetworks() } }

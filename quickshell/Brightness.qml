@@ -17,8 +17,16 @@ Singleton {
     function reload() { currFile.reload() }
 
     function setPercent(pct) {
-        const p = Math.min(100, Math.max(1, Math.round(pct)))
-        setProc.command = ["brightnessctl", "-d", root.device, "set", p + "%", "-q"]
+        _want = Math.min(100, Math.max(1, Math.round(pct)))
+        curr = Math.round(_want / 100 * max)      // sliders follow the finger, not the process
+        _next()
+    }
+    // one brightnessctl at a time; whatever was asked for meanwhile runs next
+    property int _want: -1
+    function _next() {
+        if (setProc.running || _want < 0) return
+        setProc.command = ["brightnessctl", "-d", root.device, "set", _want + "%", "-q"]
+        _want = -1
         setProc.running = true
     }
 
@@ -47,5 +55,5 @@ Singleton {
         onLoaded: root.max = parseInt(text())
     }
 
-    Process { id: setProc; onExited: root.reload() }
+    Process { id: setProc; onExited: root._want < 0 ? root.reload() : Qt.callLater(root._next) }
 }

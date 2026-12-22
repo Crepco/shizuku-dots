@@ -29,6 +29,7 @@ link xdg-desktop-portal xdg-desktop-portal   # Nautilus as the file picker
 link gtk        gtk-3.0
 link btop       btop
 link yazi       yazi
+link starship/starship.toml starship.toml   # shell prompt
 link nvim       nvim
 
 install -Dm644 "$dir/applications/shizuku-settings.desktop" "$HOME/.local/share/applications/shizuku-settings.desktop"

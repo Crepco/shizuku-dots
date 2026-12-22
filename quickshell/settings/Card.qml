@@ -12,7 +12,7 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: hint !== "" ? 62 : 54
-    radius: 14
+    radius: 12
     color: Theme.Shizuku.alpha(Theme.Shizuku.surface, hov.hovered ? 0.62 : 0.42)
     border.width: 1
     border.color: Theme.Shizuku.alpha(Theme.Shizuku.fg, hov.hovered ? 0.10 : 0.05)

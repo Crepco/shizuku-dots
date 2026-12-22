@@ -35,7 +35,7 @@ ColumnLayout {
     ClippingRectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 190
-        radius: 18
+        radius: 12
         color: Theme.Shizuku.surface
 
         Image {
@@ -67,7 +67,7 @@ ColumnLayout {
         Column {
             anchors { left: parent.left; leftMargin: 28; verticalCenter: parent.verticalCenter }
             spacing: 2
-            Text { text: "Shizuku"; color: Theme.Shizuku.fg; font.family: Theme.Fonts.family; font.pixelSize: 46; font.weight: Font.Black; font.letterSpacing: -0.8 }
+            Text { text: Theme.Rice.sora ? "Sora" : "Shizuku"; color: Theme.Shizuku.fg; font.family: Theme.Fonts.family; font.pixelSize: 46; font.weight: Font.Black; font.letterSpacing: -0.8 }
             Row {
                 spacing: 4
                 Repeater {
@@ -75,12 +75,12 @@ ColumnLayout {
                     Rectangle {
                         required property var modelData
                         width: modelData.w; height: 5; color: modelData.c; antialiasing: true
-                        transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.6, 0, 1.5, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+                        transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.6 * Theme.Shizuku.cut, 0, 1.5 * Theme.Shizuku.cut, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
                     }
                 }
             }
             Item { width: 1; height: 6 }
-            Text { text: "雫 · a droplet. Arch + Hyprland, drawn in Quickshell,"; color: Theme.Shizuku.fgDim; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeSm + 1 }
+            Text { text: (Theme.Rice.sora ? "空 · the sky." : "雫 · a droplet.") + " Arch + Hyprland, drawn in Quickshell,"; color: Theme.Shizuku.fgDim; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeSm + 1 }
             Text { text: "coloured by whatever wallpaper you pick."; color: Theme.Shizuku.fgDim; font.family: Theme.Fonts.family; font.pixelSize: Theme.Fonts.sizeSm + 1 }
         }
         // palette chips on the right edge
@@ -92,7 +92,7 @@ ColumnLayout {
                 Rectangle {
                     required property string modelData
                     width: 26; height: 10; color: Theme.Shizuku[modelData]; antialiasing: true
-                    transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.32, 0, 1.6, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+                    transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.32 * Theme.Shizuku.cut, 0, 1.6 * Theme.Shizuku.cut, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
                 }
             }
         }
@@ -111,7 +111,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 implicitHeight: 54
-                radius: 14
+                radius: 12
                 color: Theme.Shizuku.alpha(Theme.Shizuku.surface, 0.42)
                 border.width: 1
                 border.color: Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.05)

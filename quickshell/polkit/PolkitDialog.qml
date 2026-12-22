@@ -80,7 +80,7 @@ Scope {
                 opacity: win.intro
                 width: 420
                 height: col.implicitHeight + 56
-                radius: 22
+                radius: 12
                 color: Theme.Shizuku.alpha(Theme.Shizuku.surfaceAlt, 0.94)
                 border.width: 1
                 border.color: Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.18)
@@ -106,7 +106,7 @@ Scope {
                         implicitWidth: 72; implicitHeight: 72
                         Rectangle {
                             anchors.fill: parent
-                            radius: 20
+                            radius: 12
                             color: Theme.Shizuku.surface
                             IconImage {
                                 anchors.centerIn: parent
@@ -155,7 +155,7 @@ Scope {
                         Layout.fillWidth: true
                         Layout.topMargin: 6
                         Layout.preferredHeight: 46
-                        radius: 14
+                        radius: 10
                         color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.6)
                         border.width: 1
                         border.color: win.wrong ? Theme.Shizuku.rose

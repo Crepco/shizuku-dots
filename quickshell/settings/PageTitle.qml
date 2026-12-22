@@ -28,7 +28,7 @@ ColumnLayout {
                 width: modelData.w; height: 4
                 color: modelData.c
                 antialiasing: true
-                transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.6, 0, 1.2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
+                transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -0.6 * Theme.Shizuku.cut, 0, 1.2 * Theme.Shizuku.cut, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
             }
         }
     }

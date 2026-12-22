@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Bluetooth
 import "../" as Theme
+import "bt.js" as Bt
 
 // Bluetooth detail page — native BlueZ via Quickshell.Bluetooth (live, no polling).
 //  • My devices: click to connect/disconnect, right-click to show "Forget"
@@ -33,20 +34,6 @@ ColumnLayout {
     Component.onCompleted: if (on) adapter.discovering = true
     Component.onDestruction: if (adapter && adapter.discovering) adapter.discovering = false
 
-    function glyph(d) {
-        const i = d.icon || ""
-        if (i.includes("headset") || i.includes("headphone")) return "󰋋"
-        if (i.includes("audio") || i.includes("speaker"))     return "󰓃"
-        if (i.includes("mouse"))    return "󰍽"
-        if (i.includes("keyboard")) return "󰌌"
-        if (i.includes("gaming"))   return "󰊴"
-        if (i.includes("phone"))    return "󰏲"
-        if (i.includes("computer")) return "󰟀"
-        if (i.includes("video") || i.includes("display")) return "󰔂"
-        if (i.includes("watch"))    return "󰖉"
-        return "󰂯"
-    }
-
     function status(d) {
         if (d.pairing || root.pairingAddr === d.address) return "Pairing…"
         if (d.state === BluetoothDeviceState.Connecting)    return "Connecting…"
@@ -58,6 +45,8 @@ ColumnLayout {
 
     function clicked(d) {
         root.expanded = ""
+        // a scan running alongside makes audio links slow or fail to come up
+        if (!d.connected && adapter.discovering) adapter.discovering = false
         if (d.connected) d.disconnect()
         else if (d.paired) d.connect()
         else { root.pairingAddr = d.address; d.pair() }
@@ -73,7 +62,7 @@ ColumnLayout {
                 function onPairedChanged() {
                     if (modelData.paired && root.pairingAddr === modelData.address) {
                         modelData.trusted = true
-                        modelData.connect()
+                        if (!modelData.connected) modelData.connect()   // pairing often brings the link up itself
                         root.pairingAddr = ""
                     }
                 }
@@ -86,31 +75,12 @@ ColumnLayout {
     } }
 
     // ── Header ──
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 10
-        IconButton { visible: root.showBack; icon: "󰁍"; onTapped: Theme.Controls.go("main") }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-            Text {
-                text: "Bluetooth"
-                color: Theme.Shizuku.fg
-                font.family: Theme.Fonts.family
-                font.pixelSize: Theme.Fonts.sizeLg
-                font.weight: Font.Bold
-            }
-            Text {
-                text: !root.adapter ? "No adapter found"
-                    : !root.on ? "Off"
-                    : root.adapter.discovering ? "Discoverable as " + root.adapter.name : root.adapter.name
-                color: Theme.Shizuku.muted
-                font.family: Theme.Fonts.family
-                font.pixelSize: Theme.Fonts.sizeSm - 1
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-            }
-        }
+    PageHeader {
+        title: "Bluetooth"
+        showBack: root.showBack
+        subtitle: !root.adapter ? "No adapter found"
+                : !root.on ? "Off"
+                : root.adapter.discovering ? "Searching for devices…" : root.adapter.name
         IconButton {
             visible: root.on
             icon: "󰑐"
@@ -200,8 +170,10 @@ ColumnLayout {
             Layout.fillWidth: true
             implicitHeight: col.implicitHeight + 12
             radius: Theme.Shizuku.radiusMd
-            color: modelData.connected ? Theme.Shizuku.alpha(Theme.Shizuku.slateBlue, 0.22)
+            color: modelData.connected ? Theme.Shizuku.alpha(Theme.Shizuku.cream, 0.11)
                  : open || ma.containsMouse ? Theme.Shizuku.surfaceAlt : "transparent"
+            border.width: modelData.connected || open ? 1 : 0
+            border.color: Theme.Shizuku.alpha(Theme.Shizuku.cream, 0.28)
             Behavior on color { ColorAnimation { duration: 140 } }
             Behavior on implicitHeight { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             clip: true
@@ -232,11 +204,11 @@ ColumnLayout {
                     spacing: 10
                     Rectangle {
                         Layout.preferredWidth: 36; Layout.preferredHeight: 36
-                        radius: 10
-                        color: row.modelData.connected ? Theme.Shizuku.slateBlue : Theme.Shizuku.surface
+                        radius: 18
+                        color: row.modelData.connected ? Theme.Shizuku.cream : Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.07)
                         Text {
                             anchors.centerIn: parent
-                            text: root.glyph(row.modelData)
+                            text: Bt.glyph(row.modelData)
                             color: row.modelData.connected ? Theme.Shizuku.bg : Theme.Shizuku.fgDim
                             font.family: Theme.Fonts.mono
                             font.pixelSize: 17
@@ -251,14 +223,14 @@ ColumnLayout {
                             color: Theme.Shizuku.fg
                             font.family: Theme.Fonts.family
                             font.pixelSize: Theme.Fonts.sizeMd
-                            font.weight: row.modelData.connected ? Font.DemiBold : Font.Normal
+                            font.weight: row.modelData.connected ? Font.ExtraBold : Font.DemiBold
                             elide: Text.ElideRight
                         }
                         Text {
                             Layout.fillWidth: true
                             visible: text !== ""
                             text: root.status(row.modelData)
-                            color: row.modelData.connected ? Theme.Shizuku.slateBlue : Theme.Shizuku.muted
+                            color: row.modelData.connected ? Theme.Shizuku.cream : Theme.Shizuku.muted
                             font.family: Theme.Fonts.family
                             font.pixelSize: Theme.Fonts.sizeSm - 1
                             elide: Text.ElideRight

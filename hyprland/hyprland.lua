@@ -275,9 +275,13 @@ bind(key("SHIFT + E"), hl.dsp.exec_cmd(terminal .. " -e " .. tuiFileManager), "A
 bind(key("R"), hl.dsp.exec_cmd(menu), "Shell: App launcher")
 bind(key("I"), hl.dsp.exec_cmd("qs ipc call settings toggle"), "Shell: Settings")
 bind(key("SHIFT + W"), hl.dsp.exec_cmd("qs ipc call wallpaper toggle"), "Shell: Wallpaper picker")
+bind(key("D"), hl.dsp.exec_cmd("qs ipc call rice picker"), "Shell: Choose a rice")
+bind(key("SHIFT + D"), hl.dsp.exec_cmd("qs ipc call rice toggle"), "Shell: Swap to the other rice")
 bind(key("V"), hl.dsp.exec_cmd("qs ipc call clipboard toggle"), "Shell: Clipboard history")
 bind(key("N"), hl.dsp.exec_cmd("qs ipc call notes toggle"), "Shell: Quick notes")
 bind(key("Z"), hl.dsp.exec_cmd("qs ipc call focus toggle"), "Shell: Focus mode (25 min)")
+bind(key("Y"), hl.dsp.exec_cmd("qs ipc call stage toggle"), "Shell: Now playing, full screen")
+bind(key("A"), hl.dsp.exec_cmd("qs ipc call controls toggle inbox"), "Shell: Inbox and timers")
 bind(key("slash"), hl.dsp.exec_cmd("qs ipc call keys toggle"), "Shell: Shortcut cheatsheet")
 bind(key("Tab"), hl.dsp.exec_cmd("qs ipc call overview toggle"), "Shell: Workspace overview")
 bind(key("L"), hl.dsp.exec_cmd(lock), "Shell: Lock screen")
@@ -288,15 +292,30 @@ bind(key("F"), hl.dsp.window.fullscreen({ mode = "fullscreen" }), "Windows: Full
 bind(key("SHIFT + F"), hl.dsp.window.fullscreen({ mode = "maximized" }), "Windows: Maximise, keeping the bar")
 bind(key("P"), hl.dsp.window.pseudo(), "Windows: Pseudo-tile")
 bind(key("J"), hl.dsp.layout("togglesplit"), "Windows: Flip the split")
+bind(key("G"), hl.dsp.exec_cmd("qs ipc call layout cycle"), "Windows: Change layout")
 bind(key("M"), hl.dsp.exit(), "Windows: Quit Hyprland")
 
--- Screenshots (requires grim + slurp)
+-- Screenshots, recording and colour picking (quickshell/capture). With the shell
+-- down the two screenshot keys still work through plain grim + slurp.
 bind(
 	key("SHIFT + S"),
-	hl.dsp.exec_cmd('grim -g "$(slurp)" - | tee ~/Pictures/Screenshots/$(date +%Y%m%d_%H%M%S).png | wl-copy'),
-	"Screenshots: Pick an area"
+	hl.dsp.exec_cmd('qs ipc call capture photo || { area=$(slurp) && grim -g "$area" - | tee ~/Pictures/Screenshots/$(date +%Y%m%d_%H%M%S).png | wl-copy; }'),
+	"Screenshots: Pick a window or an area"
 )
-bind("Print", hl.dsp.exec_cmd("grim - | tee ~/Pictures/Screenshots/$(date +%Y%m%d_%H%M%S).png | wl-copy"), "Screenshots: Whole screen")
+bind(
+	"Print",
+	hl.dsp.exec_cmd("qs ipc call capture screen || grim - | tee ~/Pictures/Screenshots/$(date +%Y%m%d_%H%M%S).png | wl-copy"),
+	"Screenshots: Whole screen"
+)
+bind(key("SHIFT + R"), hl.dsp.exec_cmd("qs ipc call capture video"), "Screenshots: Record, or stop recording")
+bind(key("SHIFT + C"), hl.dsp.exec_cmd("qs ipc call capture colour"), "Screenshots: Copy a colour from the screen")
+
+-- Window switcher: hold Alt, press Tab, let go (quickshell/switcher)
+bind("ALT + Tab", hl.dsp.global("quickshell:switchNext"), "Windows: Switch window")
+bind("ALT + SHIFT + Tab", hl.dsp.global("quickshell:switchPrev"), "Windows: Switch window, backwards")
+for _, alt in ipairs({ "Alt_L", "Alt_R" }) do
+	hl.bind("ALT + " .. alt, hl.dsp.global("quickshell:switchGo"), { release = true, non_consuming = true, transparent = true, ignore_mods = true })
+end
 
 -- Focus / move windows with arrows
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
@@ -424,6 +443,28 @@ hl.layer_rule({
 	match = { namespace = "quickshell-notes" },
 	blur = true,
 })
+hl.layer_rule({
+	name = "quickshell-switcher-blur",
+	match = { namespace = "quickshell-switcher" },
+	blur = true,
+})
+-- the capture screen is a still of the desktop, and the rest move by themselves
+hl.layer_rule({
+	name = "quickshell-capture-noanim",
+	match = { namespace = "^quickshell-(capture|print|pin|rec)$" },
+	no_anim = true,
+})
+-- the Sora rice draws its own movement, and its frame never slides in
+hl.layer_rule({
+	name = "quickshell-sora-noanim",
+	match = { namespace = "^quickshell-(sora|rice)$" },
+	no_anim = true,
+})
+hl.layer_rule({
+	name = "quickshell-ricepicker-blur",
+	match = { namespace = "quickshell-ricepicker" },
+	blur = true,
+})
 -- light/dark transition: the frozen snapshot must appear instantly, no pop-in
 hl.layer_rule({
 	name = "quickshell-mode-noanim",
@@ -463,13 +504,35 @@ pcall(dofile, os.getenv("HOME") .. "/.cache/shizuku/hypr-colors.lua")
 -- Display settings kept from the shell's Displays page (overrides the block at the top)
 pcall(dofile, os.getenv("HOME") .. "/.config/hypr/monitors.lua")
 
+-- The Sora rice (quickshell/Rice.qml, Super+D): windows sit inside a frame with a
+-- bar down the side, so gaps are even, corners match the frame's, the border is
+-- one quiet colour and workspaces move up and down like the bar does.
+local sora = pref("shell", "rice", "shizuku") == "sora"
+if sora then
+	hl.config({
+		general = { gaps_in = 4, gaps_out = 8, border_size = 1 },
+		decoration = {
+			rounding = 16,
+			rounding_power = 2,
+			inactive_opacity = 0.96,
+			shadow = { range = 16, offset = { 0, 3 }, color = 0x4d000000, color_inactive = 0x26000000 },
+		},
+	})
+	animation({ leaf = "borderangle", enabled = false, speed = 60, bezier = "linear" })
+	animation({ leaf = "windows", enabled = true, speed = 4, bezier = "emphasized" })
+	animation({ leaf = "windowsIn", enabled = true, speed = 4, bezier = "emphasized", style = "popin 92%" })
+	animation({ leaf = "windowsOut", enabled = true, speed = 2.2, bezier = "menuOut", style = "popin 94%" })
+	animation({ leaf = "workspaces", enabled = true, speed = 4, bezier = "emphasized", style = "slidefadevert 14%" })
+	animation({ leaf = "specialWorkspace", enabled = true, speed = 4, bezier = "emphasized", style = "slidefade 14%" })
+end
+
 -- Look and input chosen in Settings (nil entries leave the values above alone)
 local look, input = prefs.look or {}, prefs.input or {}
 local edge = look.gaps_out
 hl.config({
 	general = {
 		gaps_in = look.gaps_in,
-		gaps_out = edge and { top = math.floor(edge / 2), right = edge, bottom = edge, left = edge },
+		gaps_out = edge and { top = sora and edge or math.floor(edge / 2), right = edge, bottom = edge, left = edge },
 		border_size = look.border_size,
 	},
 	decoration = {
@@ -489,6 +552,11 @@ hl.config({
 		},
 	},
 })
+
+-- Workspaces that arrange their windows differently (Super+G, or the overview)
+for ws, layout in pairs(prefs.layouts or {}) do
+	hl.workspace_rule({ workspace = ws, layout = layout })
+end
 
 -- Battery saver: no blur, shadows, shader or animations, and a 60 Hz screen
 if prefs.saver then

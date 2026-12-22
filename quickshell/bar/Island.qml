@@ -32,8 +32,8 @@ Item {
     property real _lastW: peekWidth
     readonly property Component shown: expanded ? panel : peeking ? peek : _lastShown
     readonly property real shownW: expanded ? expandedWidth : peeking ? peekWidth : _lastW
-    onShownChanged: if (open) _lastShown = shown
-    onShownWChanged: if (open) _lastW = shownW
+    onShownChanged: if (expanded || peeking) _lastShown = shown
+    onShownWChanged: if (expanded || peeking) _lastW = shownW
     default property alias header: headerHolder.data
 
     // Concentric bottom corners: inner pills are 26px tall / 6px radius, so the
@@ -94,7 +94,7 @@ Item {
             x: 18; y: 40
             width: isl.width - 36; height: 1
             color: Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.14)
-            opacity: body.opacity
+            opacity: isl.expanded && isl.side === 0 ? 0 : body.opacity   // the dashboard has its tab line
         }
 
         Loader {

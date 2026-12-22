@@ -5,7 +5,7 @@ import Quickshell.Hyprland
 import "../" as Theme
 
 // Numbered workspace squares with a sliding active indicator.
-//   active → filled peach square, occupied → number, empty → dim dot.
+//   active → a wider peach cell with its app's icon, occupied → number, empty → dim dot.
 // Scroll to cycle workspaces.
 Item {
     id: root
@@ -16,6 +16,18 @@ Item {
     readonly property int activeWs: Hyprland.focusedWorkspace?.id ?? 1
     readonly property int cell: 26
     readonly property int gap: 2
+
+    readonly property int wide: appIcon !== "" ? 50 : cell
+    // icon of the window in use on the active workspace
+    readonly property string appIcon: {
+        if (DesktopEntries.applications.values.length === 0) return ""     // re-run once the app list has loaded
+        const t = Hyprland.activeToplevel
+        if (!t || t.workspace?.id !== activeWs) return ""
+        const cls = t.wayland?.appId ?? t.lastIpcObject?.class ?? ""
+        if (cls.startsWith("org.quickshell")) return ""      // our own Settings window
+        const e = DesktopEntries.heuristicLookup(cls)
+        return e ? Quickshell.iconPath(e.icon, true) : ""
+    }
 
     function occupied(id) {
         const ws = Hyprland.workspaces.values.find(w => w.id === id)
@@ -32,8 +44,9 @@ Item {
     // sliding indicator
     Rectangle {
         y: 0
-        width: root.cell; height: root.cell
+        width: root.wide; height: root.cell
         radius: 6
+        Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         x: (root.activeWs - 1) * (root.cell + root.gap)
         color: Theme.Shizuku.peach
         Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
@@ -51,15 +64,24 @@ Item {
                 readonly property int wsId: index + 1
                 readonly property bool active: root.activeWs === wsId
                 readonly property bool busy: root.occupied(wsId)
-                width: root.cell; height: root.cell
+                width: active ? root.wide : root.cell; height: root.cell
+                Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
                 Rectangle {
                     anchors.fill: parent
                     radius: 6
                     color: ma.containsMouse && !cellItem.active ? Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.08) : "transparent"
                 }
+                Image {
+                    anchors { right: parent.right; rightMargin: 7; verticalCenter: parent.verticalCenter }
+                    width: 17; height: 17
+                    visible: cellItem.active && root.appIcon !== ""
+                    source: visible ? root.appIcon : ""
+                    sourceSize: Qt.size(34, 34)
+                }
                 Text {
-                    anchors.centerIn: parent
+                    x: cellItem.active && root.appIcon !== "" ? 10 : (parent.width - width) / 2
+                    anchors.verticalCenter: parent.verticalCenter
                     visible: cellItem.active || cellItem.busy
                     text: cellItem.wsId
                     color: cellItem.active ? Theme.Shizuku.bg : Theme.Shizuku.cream
@@ -85,7 +107,13 @@ Item {
         }
     }
 
+    Theme.WheelSteps { id: notch }
     WheelHandler {
-        onWheel: e => root.go(e.angleDelta.y > 0 ? Math.max(1, root.activeWs - 1) : Math.min(10, root.activeWs + 1))
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: e => {
+            const n = notch.take(e)
+            const to = Math.max(1, Math.min(10, root.activeWs - Math.sign(n)))
+            if (n && to !== root.activeWs) root.go(to)
+        }
     }
 }

@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "." as Theme
 
 // Shizuku palette. Colours follow the wallpaper: scripts/wallpaper.py
 // writes ~/.cache/shizuku/theme.json and every colour here eases to the new value.
@@ -67,9 +68,11 @@ Singleton {
     Behavior on rose       { ColorAnimation { duration: 600; easing.type: Easing.InOutQuad } }
 
     // Shape tokens
-    readonly property int radiusSm: 8
-    readonly property int radiusMd: 12
-    readonly property int radiusLg: 18
+    readonly property real lean: Theme.Rice.sora ? 0 : 0.32      // the cut, see cut.js; the Sora rice stands upright
+    readonly property real cut: lean / 0.32      // 1, or 0 when upright: scales the smaller slants
+    readonly property int radiusSm: Theme.Rice.sora ? 10 : 8
+    readonly property int radiusMd: Theme.Rice.sora ? 16 : 12
+    readonly property int radiusLg: Theme.Rice.sora ? 20 : 18
     readonly property int radiusXl: 24
 
     function alpha(color, a) { return Qt.rgba(color.r, color.g, color.b, a); }
@@ -109,6 +112,20 @@ Singleton {
         if (hasTransition) modeRequested(target)
         else applyMode(target)
     }
+    // the same colours worn differently: soft, deep, rich, mono, duo, second
+    function setFlavour(name) {
+        if (switching) return
+        switching = true
+        setProc.command = [Quickshell.env("HOME") + "/.config/quickshell/scripts/wallpaper.py", "flavour", name]
+        setProc.running = true
+    }
+    // everything a rice remembers at once (Rice.qml)
+    function dress(path, mode, flavour) {
+        switching = true
+        setProc.command = [Quickshell.env("HOME") + "/.config/quickshell/scripts/wallpaper.py", "rice", path, mode, flavour]
+        setProc.running = true
+    }
+    readonly property string flavour: theme?.flavour ?? "soft"
     function applyMode(mode) {
         switching = true
         setProc.command = [Quickshell.env("HOME") + "/.config/quickshell/scripts/wallpaper.py", "mode", mode]

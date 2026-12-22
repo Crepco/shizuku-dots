@@ -88,7 +88,7 @@ Page {
         readonly property bool chosen: page.style === id_
         Layout.fillWidth: true
         implicitHeight: 150
-        radius: 16
+        radius: 12
         color: Theme.Shizuku.alpha(Theme.Shizuku.surface, tma.containsMouse ? 0.62 : 0.42)
         border.width: chosen ? 2 : 1
         border.color: chosen ? Theme.Shizuku.peach : Theme.Shizuku.alpha(Theme.Shizuku.fg, 0.06)
@@ -122,7 +122,7 @@ Page {
         property int shape: Qt.ArrowCursor
         Layout.fillWidth: true
         implicitHeight: 78
-        radius: 14
+        radius: 12
         color: Theme.Shizuku.alpha(Theme.Shizuku.surface, zma.containsMouse ? 0.62 : 0.3)
         border.width: 1
         border.color: Theme.Shizuku.alpha(Theme.Shizuku.fg, zma.containsMouse ? 0.12 : 0.05)

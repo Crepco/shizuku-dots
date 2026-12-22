@@ -13,6 +13,7 @@
 Two copies alternate (Shizuku-icons-a / -b) so GTK notices the change, and
 only one is built per run. Run by wallpaper.py in the background."""
 import colorsys
+import fcntl
 import json
 import math
 import os
@@ -242,6 +243,9 @@ def build(dest, c, inherits):
 
 
 def main():
+    CACHE.mkdir(parents=True, exist_ok=True)
+    lock = open(CACHE / "icons.lock", "w")      # one build at a time; the job is read
+    fcntl.flock(lock, fcntl.LOCK_EX)            # after the wait, so the newest colours win
     try:
         data = json.loads(Path(sys.argv[1] if len(sys.argv) > 1 else THEME).read_text())
     except (OSError, ValueError):

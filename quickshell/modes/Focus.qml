@@ -61,7 +61,7 @@ Scope {
                 anchors.centerIn: parent
                 width: row.implicitWidth + 28
                 height: 30
-                radius: 15
+                radius: 10
                 color: Theme.Shizuku.alpha(Theme.Shizuku.bg, 0.78)
                 border.width: 1
                 border.color: Theme.Shizuku.alpha(Theme.Shizuku.peach, 0.25)
